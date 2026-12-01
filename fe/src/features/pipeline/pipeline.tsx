@@ -5,7 +5,7 @@ import { useAuth } from "@/features/auth/provider";
 import { worker } from "@/lib/api/worker-client";
 import { WorkerApiError, type Job, type RenderCatalog, type ReviewDecision } from "@/lib/api/worker";
 import { ensureMerchant, listJobs, listPkbVersions, listProducts, listScripts, type PkbRow, type ProductRow, type ReviewStatus, type ScriptRow } from "@/lib/api/pipeline-data";
-import { isActiveJob, jobLabels, newKey, parseAssets, renderProfile, reviewLabels, summarizePkb, summarizeScript, TEMPLATE_PREVIEWS, videoOptions, voiceLabel, type VideoChoice } from "./model";
+import { isActiveJob, jobLabels, newKey, parseAssets, renderProfile, reviewLabels, summarizePkb, summarizeScript, TEMPLATE_PREVIEWS, videoOptions, voiceLabel, voiceSampleUrl, type VideoChoice } from "./model";
 import "./pipeline.css";
 
 const TECH_KEY = "reviewlab.pipeline.tech.v1";
@@ -220,13 +220,36 @@ function RenderPicker({ choice, onChange, disabled }: { choice: VideoChoice; onC
           <small>{item.description}</small>
         </button>)}
       </div>}
-    <label className="pl-field">Giọng đọc (VieNeu)
-      <select value={voice} disabled={disabled} onChange={event => onChange({ ...choice, voice: event.target.value })}>
-        <optgroup label="Gợi ý">{featured.map(item => <option key={item.id} value={item.id}>{voiceLabel(item)}{item.id === catalog.default_voice ? " (mặc định)" : ""}</option>)}</optgroup>
-        <optgroup label="Giọng khác">{others.map(item => <option key={item.id} value={item.id}>{voiceLabel(item)}{item.id === catalog.default_voice ? " (mặc định)" : ""}</option>)}</optgroup>
-      </select>
-    </label>
+    <div className="pl-field">
+      <label htmlFor="pl-voice">Giọng đọc (VieNeu)</label>
+      <div className="pl-voice-row">
+        <select id="pl-voice" value={voice} disabled={disabled} onChange={event => onChange({ ...choice, voice: event.target.value })}>
+          <optgroup label="Gợi ý">{featured.map(item => <option key={item.id} value={item.id}>{voiceLabel(item)}{item.id === catalog.default_voice ? " (mặc định)" : ""}</option>)}</optgroup>
+          <optgroup label="Giọng khác">{others.map(item => <option key={item.id} value={item.id}>{voiceLabel(item)}{item.id === catalog.default_voice ? " (mặc định)" : ""}</option>)}</optgroup>
+        </select>
+        <VoicePreview key={voice} voice={voice} />
+      </div>
+    </div>
   </div>;
+}
+
+/** Nút nghe thử clip mẫu tĩnh của giọng đang chọn (public/voices/<slug>.mp3). `key` theo giọng: đổi giọng thì remount và dừng clip cũ. */
+function VoicePreview({ voice }: { voice: string }) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [state, setState] = useState<"idle" | "playing" | "missing">("idle");
+  useEffect(() => () => { audio.current?.pause(); }, []);
+  function toggle() {
+    if (state === "playing") { audio.current?.pause(); setState("idle"); return; }
+    const player = new Audio(voiceSampleUrl(voice));
+    player.onended = () => setState("idle");
+    player.onerror = () => setState("missing");
+    audio.current = player;
+    setState("playing");
+    player.play().catch(() => setState("missing"));
+  }
+  return <button type="button" className="pl-voice-play" onClick={toggle} aria-pressed={state === "playing"}>
+    {state === "playing" ? "■ Dừng" : state === "missing" ? "Chưa có mẫu" : "▶ Nghe thử"}
+  </button>;
 }
 
 function NoticeAt({ notice, where }: { notice: { where: Where; message: string } | null; where: Where }) {
