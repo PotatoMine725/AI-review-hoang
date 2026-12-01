@@ -53,7 +53,10 @@ def main() -> None:
     from tts_common.normalize import normalize_vi
     from tts_common.pronunciations import pronunciations_for
 
-    voices = [v for v in voice_ids() if not a.only or v == a.only]
+    catalog = voice_ids()
+    if a.only and a.only not in catalog:
+        sys.exit(f"--only {a.only!r} không có trong catalog.py: {', '.join(catalog)}")
+    voices = [v for v in catalog if not a.only or v == a.only]
     OUT.mkdir(parents=True, exist_ok=True)
     spoken = normalize_vi(SAMPLE, pronunciations_for("vieneu"))
     with tempfile.TemporaryDirectory() as tmp:
@@ -64,10 +67,12 @@ def main() -> None:
                 print(f"skip {v}")
                 continue
             wav = tts.synthesize(spoken, v).path
+            part = dst.with_name(dst.name + ".part")  # ghi ra file tạm, xong mới đổi tên: lỗi giữa chừng không để lại clip hỏng
             subprocess.run(
-                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-ac", "1", "-b:a", "64k", str(dst)],
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-ac", "1", "-b:a", "64k", "-f", "mp3", str(part)],
                 check=True,
             )
+            part.replace(dst)
             print(f"ok   {v} -> {dst.name} ({dst.stat().st_size // 1024} KB)")
 
 

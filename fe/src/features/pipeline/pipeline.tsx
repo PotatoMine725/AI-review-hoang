@@ -239,13 +239,14 @@ function VoicePreview({ voice }: { voice: string }) {
   const [state, setState] = useState<"idle" | "playing" | "missing">("idle");
   useEffect(() => () => { audio.current?.pause(); }, []);
   function toggle() {
-    if (state === "playing") { audio.current?.pause(); setState("idle"); return; }
+    if (state === "playing") { const stopped = audio.current; audio.current = null; stopped?.pause(); setState("idle"); return; }
     const player = new Audio(voiceSampleUrl(voice));
-    player.onended = () => setState("idle");
-    player.onerror = () => setState("missing");
+    const current = () => audio.current === player;  // bỏ qua sự kiện của player cũ đã bị dừng/thay
+    player.onended = () => { if (current()) setState("idle"); };
+    player.onerror = () => { if (current()) setState("missing"); };
     audio.current = player;
     setState("playing");
-    player.play().catch(() => setState("missing"));
+    player.play().catch(cause => { if (current() && !(cause instanceof DOMException && cause.name === "AbortError")) setState("missing"); });
   }
   return <button type="button" className="pl-voice-play" onClick={toggle} aria-pressed={state === "playing"}>
     {state === "playing" ? "■ Dừng" : state === "missing" ? "Chưa có mẫu" : "▶ Nghe thử"}
