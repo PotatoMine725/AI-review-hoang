@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderProfile, slug, summarizePkb, summarizeScript, parseAssets, videoOptions, isActiveJob, voiceLabel } from '../src/features/pipeline/model.ts';
+import { renderProfile, slug, summarizePkb, summarizeScript, parseAssets, videoOptions, isActiveJob, voiceLabel, voiceSampleUrl } from '../src/features/pipeline/model.ts';
 
 test('summarizePkb reads PKB v0.3 fields and tolerates missing ones', () => {
   const summary = summarizePkb({ identity: { name: 'PDFCraft', tagline: 'Công cụ PDF', description: 'd' }, usp: [{ text: 'Chạy trên trình duyệt' }, { nope: 1 }], features: [{ name: 'Gộp PDF' }] });
@@ -46,4 +46,9 @@ test('renderProfile keeps old shape and adds template + voice slug', () => {
   assert.equal(renderProfile('final', ['9:16'], { voice: 'Thiền Tâm Đức' }), 'final-9x16-mac-dinh-thien-tam-duc');
   assert.equal(slug('Adam bựa'), 'adam-bua');
   assert.equal(voiceLabel({ id: 'Mai Anh', gender: 'female', region: 'Bắc', style: 'Tin tức' }), 'Mai Anh · Nữ · Bắc · Tin tức');
+});
+
+test('voiceSampleUrl maps voice id to ASCII static clip', () => {
+  assert.equal(voiceSampleUrl('Hải Đăng'), '/voices/hai-dang.mp3');
+  assert.equal(voiceSampleUrl('Adam bựa'), '/voices/adam-bua.mp3');
 });
