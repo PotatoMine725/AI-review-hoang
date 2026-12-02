@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from worker.api.db import Database, Row
+from worker.api.defaults import permitted_assets, video_options
 from worker.api.deps import (
     Owner,
     Service,
@@ -135,7 +136,12 @@ def render_catalog(_: AnyoneDep, cfg: ProduceCfg) -> Any:
 
 @router.post("/products/{product_id}/videos", response_model=JobCreated, status_code=202)
 def create_video_job(
-    product_id: UUID, body: VideoRequest, who: AnyoneDep, db: Db, cfg: ProduceCfg
+    product_id: UUID,
+    body: VideoRequest,
+    who: AnyoneDep,
+    db: Db,
+    cfg: ProduceCfg,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> Any:
     try:
         check_choice(cfg, body.options.get("template"), body.options.get("voice"))
@@ -154,7 +160,7 @@ def create_video_job(
                 "pkb_version": body.pkb_version,
                 "script_revision": body.script_revision,
                 "render_profile": body.render_profile,
-                "options": body.options,
+                "options": video_options(body.options, settings),
             },
             "p_pkb_version": body.pkb_version,
             "p_script_revision": body.script_revision,
@@ -281,6 +287,7 @@ async def generate_script(
     who: AnyoneDep,
     db: Db,
     generator: Annotated[ScriptGenerator | None, Depends(get_script_generator)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> Any:
     """Sinh script (M2) từ PKB `approved` rồi lưu thành revision `draft`. Chạy đồng bộ (LLM)."""
     pid = str(product_id)
@@ -308,9 +315,8 @@ async def generate_script(
     pkb = _one(rows, "PKB version")
     if pkb["status"] != "approved":
         raise ApiError(422, f"PKB version {body.knowledge_version} chưa được duyệt")
-    m2_input = build_m2_input(
-        pid, body.knowledge_version, pkb, body.permitted_assets, body.content_context
-    )
+    assets = permitted_assets(body.permitted_assets, pid, settings)
+    m2_input = build_m2_input(pid, body.knowledge_version, pkb, assets, body.content_context)
     try:
         qa = [f.model_dump(exclude_none=True) for f in body.qa_feedback]
         script = await generator(m2_input, qa or None)
@@ -332,7 +338,7 @@ async def generate_script(
             # Lưu phần input không suy ra được từ PKB để runner video kiểm lại kịch bản.
             "p_report": {
                 **script.report,
-                "input": input_context(body.permitted_assets, body.content_context),
+                "input": input_context(assets, body.content_context),
             },
             "p_cost_breakdown": script.cost_breakdown,
         },

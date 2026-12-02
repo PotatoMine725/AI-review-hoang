@@ -83,6 +83,10 @@ class Settings(BaseModel):
     runner_retry_backoff_s: float = 30.0
     # Job `video`: thư mục ghi MP4 và báo cáo dựng (mỗi job một thư mục con), trên máy render.
     video_store_dir: str = "./data/videos"
+    # Mặc định cho request không gửi (#132): `assets.json` của máy render (job video) và file JSON
+    # danh sách `permitted_assets` (sinh script). Trống = vẫn bắt request truyền vào.
+    assets_path: str = ""
+    permitted_assets_path: str = ""
     # Origin của web (CORS), cách nhau bằng dấu phẩy. Mặc định chỉ `pnpm dev` của FE.
     cors_origins: tuple[str, ...] = ("http://localhost:3000", "http://127.0.0.1:3000")
 
@@ -107,6 +111,8 @@ class Settings(BaseModel):
             runner_max_attempts=int(env.get("RUNNER_MAX_ATTEMPTS", "3") or 3),
             runner_retry_backoff_s=float(env.get("RUNNER_RETRY_BACKOFF_S", "30") or 30),
             video_store_dir=env.get("WORKER_VIDEO_DIR", "").strip() or "./data/videos",
+            assets_path=env.get("WORKER_ASSETS_PATH", "").strip(),
+            permitted_assets_path=env.get("WORKER_PERMITTED_ASSETS_PATH", "").strip(),
             cors_origins=_origins(env.get("WORKER_CORS_ORIGINS", "")),
         )
 

@@ -53,9 +53,9 @@ export function parseAssets(raw: string): Json[] {
 export type VideoChoice = { template?: string; voice?: string };
 
 export function videoOptions({ assetsPath, mode, ratios, template, voice }: { assetsPath: string; mode: "preview" | "final"; ratios: string[] } & VideoChoice): Json {
-  if (!assetsPath.trim()) throw new Error("Cần assets_path (đường dẫn assets.json trên máy render).");
   if (!ratios.length) throw new Error("Chọn ít nhất một tỉ lệ khung hình.");
-  return { assets_path: assetsPath.trim(), mode, ratios, ...(template ? { template } : {}), ...(voice ? { voice } : {}) };
+  /** assets_path bỏ trống thì worker dùng WORKER_ASSETS_PATH (BE#132). */
+  return { ...(assetsPath.trim() ? { assets_path: assetsPath.trim() } : {}), mode, ratios, ...(template ? { template } : {}), ...(voice ? { voice } : {}) };
 }
 
 /** "Hải Đăng" → "hai-dang": dùng trong render_profile (ASCII, ngắn). */

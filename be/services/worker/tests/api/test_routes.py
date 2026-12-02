@@ -194,6 +194,33 @@ def test_video_job_truyen_pkb_script_va_render_profile(client: TestClient, db: F
     assert args["p_job_type"] == "video"
 
 
+def test_video_job_assets_path_mac_dinh_tu_cau_hinh(db: FakeDb) -> None:
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        n8n_service_token=SecretStr("service-secret"), assets_path="/render/assets.json"
+    )
+    try:
+        c = TestClient(app)
+        db.rpc_results["create_generation_job"] = JOB_ID
+        body = {"pkb_version": 1, "script_revision": 2, "idempotency_key": "k1"}
+        assert (
+            c.post(f"/products/{PRODUCT_ID}/videos", json=body, headers=SERVICE).status_code == 202
+        )
+        assert db.last("rpc:create_generation_job")["p_input_snapshot"]["options"] == {
+            "assets_path": "/render/assets.json"
+        }
+        # request tự gửi assets_path thì giữ nguyên
+        body = {**body, "idempotency_key": "k2", "options": {"assets_path": "/mine.json"}}
+        assert (
+            c.post(f"/products/{PRODUCT_ID}/videos", json=body, headers=SERVICE).status_code == 202
+        )
+        assert db.last("rpc:create_generation_job")["p_input_snapshot"]["options"] == {
+            "assets_path": "/mine.json"
+        }
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_video_job_script_chua_duyet_422(client: TestClient, db: FakeDb) -> None:
     db.errors["create_generation_job"] = DatabaseError(
         400, "23514", "video job requires an approved script revision of the same PKB version"
