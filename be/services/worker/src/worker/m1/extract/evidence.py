@@ -233,6 +233,31 @@ def label_mismatch(text: str, evidence: str) -> bool:
     return False
 
 
+# "Theo <tên> công bố:" / "<tên> cho biết:" ở đầu `text`. Prompt đã cấm, nhưng LLM đôi lúc vẫn chèn.
+# Prefix làm lời đọc máy móc và lặp ở mọi video; M2 tự chọn cách nói nguồn nên bỏ ở M1.
+_SOURCE_PREFIX = re.compile(
+    r"^\s*(?:theo\s+[^:,]{1,60}?\s+(?:công bố|cho biết|nói|tuyên bố)|"
+    r"[^:,]{1,60}?\s+(?:công bố|cho biết|tuyên bố))\s*[:,\-–]\s*",
+    re.IGNORECASE,
+)
+
+
+def strip_source_prefix(pkb: dict[str, Any]) -> list[str]:
+    """Bỏ tiền tố nguồn ở `usp[].text`, giữ evidence nguyên văn.
+
+    Trả `source_prefix_stripped:<path>` cho mỗi mục đã sửa."""
+    out: list[str] = []
+    for i, f in enumerate(pkb.get("usp") or []):
+        text = f.get("text")
+        if not isinstance(text, str):
+            continue
+        rest = _SOURCE_PREFIX.sub("", text, count=1)
+        if rest != text and rest.strip():
+            f["text"] = rest.strip()
+            out.append(f"source_prefix_stripped:usp[{i}]")
+    return out
+
+
 def metric_warnings(pkb: dict[str, Any]) -> list[str]:
     """`self_reported_metric:<path>` cho usp / use_case có số liệu (lượt xem, %, 5x, số giờ…).
     Đó là số do website tự công bố, không phải số đã kiểm. Người dùng video nói "theo website"

@@ -14,7 +14,13 @@ from worker.m1.extract.coverage import (
     split_sections,
     uncovered_sections,
 )
-from worker.m1.extract.evidence import has_metric, iter_facts, label_mismatch, metric_warnings
+from worker.m1.extract.evidence import (
+    has_metric,
+    iter_facts,
+    label_mismatch,
+    metric_warnings,
+    strip_source_prefix,
+)
 from worker.m1.extract.pages import SourceDoc
 from worker.m1.extract.prompt import SYSTEM_PROMPT, clean_for_llm
 from worker.m1.extract.schema import PKBExtract
@@ -337,7 +343,8 @@ def test_audiences_va_usp_vao_pkb_v03_hop_le_va_duoc_kiem_evidence() -> None:
     res = run_nova(data)
     assert [a["segment"] for a in res.data["audiences"]] == ["Small businesses", "Job seekers"]
     assert res.data["audiences"][0]["jtbd"] == "Build smarter teams"
-    assert res.data["usp"][0]["text"].startswith("Theo Nova công bố:")
+    assert res.data["usp"][0]["text"] == "1M+ views"  # tiền tố nguồn bị bỏ
+    assert "source_prefix_stripped:usp[0]" in res.warnings
     assert "evidence_not_found:usp[0]" in res.warnings  # evidence của usp cũng bị kiểm
     assert len(list(iter_facts(res.data))) == res.facts
     validate_pkb(res.data, res.sources)
@@ -417,6 +424,24 @@ def test_ca_usp0_aisoeasy_ghep_lech_mot_nac_thi_bao_metric_label_mismatch() -> N
 )
 def test_so_di_dung_nhan_thi_khong_bao(text: str, evidence: str) -> None:
     assert not label_mismatch(text, evidence)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Theo PDFCraft công bố: 132 công cụ", "132 công cụ"),
+        ("theo AI So Easy cho biết, 5M+ views", "5M+ views"),
+        ("PDFCraft công bố: 2M+ downloads", "2M+ downloads"),
+        ("2M+ downloads", None),  # không có tiền tố: giữ nguyên
+        ("Theo thống kê 2025, 2M+ downloads", None),  # không phải tiền tố nguồn
+        ("Theo PDFCraft công bố:", None),  # bỏ xong là rỗng: giữ nguyên
+    ],
+)
+def test_strip_source_prefix(text: str, expected: str | None) -> None:
+    pkb = {"usp": [fact("src_01", "x", text=text)]}
+    out = strip_source_prefix(pkb)
+    assert pkb["usp"][0]["text"] == (expected or text)
+    assert out == (["source_prefix_stripped:usp[0]"] if expected else [])
 
 
 def test_use_case_title_khong_so_thi_khong_kiem_nhan() -> None:
