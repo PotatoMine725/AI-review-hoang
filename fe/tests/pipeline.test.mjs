@@ -8,6 +8,12 @@ test('summarizePkb reads PKB v0.3 fields and tolerates missing ones', () => {
   assert.deepEqual(summarizePkb(null), { name: '', tagline: '', description: '', usp: [], features: [] });
 });
 
+test('summarizePkb reads fields that carry their source ({ value, origin, evidence })', () => {
+  const sourced = (value) => ({ value, origin: 'crawled', evidence: 'e', source_id: 'src_01' });
+  const summary = summarizePkb({ identity: { name: sourced('PDFCraft'), tagline: sourced('Free PDF'), description: sourced('d') }, usp: [{ text: sourced('67+ tools') }], features: [{ name: sourced('Merge') }, { name: 'Split' }] });
+  assert.deepEqual(summary, { name: 'PDFCraft', tagline: 'Free PDF', description: 'd', usp: ['67+ tools'], features: ['Merge', 'Split'] });
+});
+
 test('summarizeScript flattens scene narration', () => {
   const summary = summarizeScript({ estimated_duration_s: 35, concept: { title: 'T' }, hook: { text: 'H' }, cta: { text: 'C' },
     scenes: [{ scene_id: 's01', role: 'hook', narration_segments: [{ segment_id: 's01-u01', text: 'a' }, { segment_id: 's01-u02', text: 'b' }] }] });
