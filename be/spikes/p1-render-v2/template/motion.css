@@ -46,6 +46,15 @@
 .scene.tr-in-fade {
   animation: tr-in-fade 0.4s ease-out both;
 }
+.scene.tr-in-rise {
+  animation: tr-in-rise 0.55s cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.scene.tr-in-glitch {
+  animation: tr-in-glitch 0.5s steps(1, end) both;
+}
+.scene.tr-in-drift {
+  animation: tr-in-drift 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 @keyframes tr-in-zoom {
   from {
     transform: scale(1.14);
@@ -112,6 +121,69 @@
   to {
     transform: none;
     opacity: 1;
+  }
+}
+/* Màn hình bản tin kéo lên từ dưới (khối quét dọc, hơi trượt). */
+@keyframes tr-in-rise {
+  from {
+    clip-path: inset(100% 0 0 0);
+    transform: translateY(12%);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}
+/* Nhiễu hình kiểu glitch: cắt dải ngang, lệch ngang, đổi sắc; các mốc rời rạc (steps) nên dứt khoát. */
+@keyframes tr-in-glitch {
+  0% {
+    clip-path: inset(0 0 100% 0);
+  }
+  14% {
+    clip-path: inset(32% 0 46% 0);
+    transform: translateX(-34px);
+    filter: hue-rotate(90deg) saturate(1.8);
+  }
+  28% {
+    clip-path: inset(0 0 58% 0);
+    transform: translateX(26px) skewX(8deg);
+    filter: hue-rotate(-70deg);
+  }
+  42% {
+    clip-path: inset(54% 0 6% 0);
+    transform: translateX(-18px);
+    filter: hue-rotate(160deg) saturate(2);
+  }
+  58% {
+    clip-path: inset(10% 0 10% 0);
+    transform: translateX(12px) skewX(-5deg);
+    filter: none;
+  }
+  74% {
+    clip-path: inset(0 0 0 0);
+    transform: translateX(-8px);
+    filter: hue-rotate(40deg);
+  }
+  88% {
+    clip-path: inset(0 0 0 0);
+    transform: translateX(3px);
+    filter: none;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    transform: none;
+    filter: none;
+  }
+}
+/* Trôi vào êm, hơi nghiêng (kiểu kính mờ). */
+@keyframes tr-in-drift {
+  from {
+    opacity: 0;
+    transform: translateY(70px) scale(0.94) rotate(-1.5deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 @keyframes tr-in-fade {

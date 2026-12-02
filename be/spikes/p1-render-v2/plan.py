@@ -21,7 +21,8 @@ Layout = Literal[
     "count_hook", "count_card", "count_clip", "count_cta",
 ]  # fmt: skip
 Transition = Literal[
-    "zoom", "slide", "wipe", "flash", "fade", "skew", "pixel", "bounce", "none"
+    "zoom", "slide", "wipe", "flash", "fade", "skew", "pixel", "bounce", "rise", "glitch", "drift",
+    "none",
 ]  # fmt: skip
 Ratio = Literal["9:16", "16:9"]
 

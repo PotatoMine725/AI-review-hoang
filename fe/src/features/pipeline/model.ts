@@ -72,7 +72,7 @@ export function renderProfile(mode: "preview" | "final", ratios: string[], { tem
 }
 
 /** Clip mẫu 3 s (9:16, không tiếng) trong `public/templates/<id>.mp4|.jpg`; template chưa có clip thì chỉ hiện chữ. */
-export const TEMPLATE_PREVIEWS = new Set(["nhip-nhanh", "toi-gian", "dem-nguoc", "pixel", "hoat-hinh"]);
+export const TEMPLATE_PREVIEWS = new Set(["nhip-nhanh", "toi-gian", "dem-nguoc", "pixel", "hoat-hinh", "ban-tin", "neon", "kinh-mo"]);
 
 /** Clip mẫu tĩnh của từng giọng, sinh bằng be/spikes/p1-tts-vi/vieneu/gen_voice_samples.py. */
 export const voiceSampleUrl = (voiceId: string) => `/voices/${slug(voiceId)}.mp3`;

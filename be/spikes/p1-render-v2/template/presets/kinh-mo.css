@@ -1,0 +1,197 @@
+/*
+ * Preset "kinh-mo" (template "kinh-mo"): cực quang / kính mờ (aurora glass). Dùng lại các layout gốc, đổi
+ * giao diện: nền gradient chàm → tím, mảng sáng hồng / cam / ngọc lam trôi chậm, đường sóng trắng
+ * mảnh, thẻ kính tối trong mờ có viền sáng, bo tròn lớn, chữ nhẹ nhàng. Chuyển cảnh `drift` (trôi vào,
+ * hơi nghiêng). Không dùng backdrop-filter hay blur (giữ dựng nhanh, tất định); "kính" là nền
+ * trong suốt + viền sáng + vệt sáng phía trên.
+ *
+ * Tương phản: chữ #ffffff trên #3a1c8f 12,1:1, trên #7b2cbf 7,1:1; vàng #ffd166 trên #3a1c8f 8,4:1;
+ * chữ #2a1a6e trên vàng 9,9:1; ngọc lam #7ff3e6 trên #3a1c8f 9,1:1. Các mảng sáng để alpha ≤ 0,5 nên
+ * chỗ sáng nhất (hồng trộn chàm) vẫn cho chữ trắng ≥ 5:1; thẻ kính nền tối nên chữ trong thẻ ≥ 8:1.
+ */
+.preset-kinh-mo {
+  --bg-0: #1b1464;
+  --bg-1: #3a1c8f;
+  --bg-2: #5a1fa8;
+  --surface: rgba(24, 14, 88, 0.62);
+  --surface-line: rgba(255, 255, 255, 0.4);
+  --ink: #ffffff;
+  --ink-muted: #e8dcff;
+  --accent: #ffd166;
+  --accent-soft: rgba(255, 209, 102, 0.22);
+  --on-accent: #2a1a6e;
+  --accent-2: #7ff3e6;
+  --accent-2-soft: rgba(127, 243, 230, 0.16);
+  --glow-a: rgba(255, 122, 200, 0.5);
+  --glow-b: rgba(255, 179, 92, 0.38);
+  --glow-c: rgba(75, 227, 214, 0.34);
+
+  --font: "Be Vietnam Pro", system-ui, sans-serif;
+  --radius-card: 56px;
+  --radius-chip: 999px;
+  --shadow-card:
+    0 28px 70px rgba(10, 4, 50, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -40px 60px -40px rgba(255, 255, 255, 0.12);
+
+  /* Mượt, trôi, không lố đà */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-io: cubic-bezier(0.45, 0, 0.55, 1);
+  --t-in: 0.75s;
+  --stagger: 0.26s;
+}
+
+/* Nền gradient 3 tầng + mảng sáng lớn trôi chậm */
+.preset-kinh-mo .bg {
+  background:
+    radial-gradient(70% 45% at 85% 8%, rgba(255, 122, 200, 0.28) 0%, transparent 70%),
+    linear-gradient(160deg, var(--bg-0) 0%, var(--bg-1) 55%, var(--bg-2) 100%);
+}
+.preset-kinh-mo .bg-dots {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.28) 2px, transparent 2.6px);
+  background-size: 74px 74px;
+}
+.preset-kinh-mo .orb-a {
+  width: 1100px;
+  height: 1100px;
+  left: -420px;
+  top: -380px;
+}
+.preset-kinh-mo .orb-b {
+  width: 920px;
+  height: 920px;
+  right: -380px;
+  bottom: -300px;
+}
+.preset-kinh-mo .orb-c {
+  width: 760px;
+  height: 760px;
+}
+.preset-kinh-mo .waves {
+  opacity: 0.9;
+}
+.preset-kinh-mo .waves path {
+  stroke-width: 3;
+}
+.preset-kinh-mo .waves path:nth-child(1) {
+  stroke: #ffffff;
+  opacity: 0.45;
+}
+.preset-kinh-mo .waves path:nth-child(2) {
+  stroke: var(--accent-2);
+  opacity: 0.5;
+}
+.preset-kinh-mo .waves path:nth-child(3) {
+  stroke: #ff9ecb;
+  opacity: 0.5;
+}
+.preset-kinh-mo .ghost {
+  color: #ffffff;
+  opacity: 0.07;
+}
+
+/* Chữ: nhẹ nhàng, hiện từng từ trượt lên (không blur) */
+.preset-kinh-mo .title,
+.preset-kinh-mo .big {
+  letter-spacing: -0.015em;
+}
+.preset-kinh-mo .eyebrow {
+  color: var(--accent-2);
+}
+.preset-kinh-mo.words-on [data-words] .w {
+  animation-name: km-word;
+  animation-duration: 0.7s;
+}
+@keyframes km-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.4em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.preset-kinh-mo .title mark,
+.preset-kinh-mo .stat-label mark,
+.preset-kinh-mo .big mark {
+  background-image: linear-gradient(90deg, #ffd166, #ff9ecb) !important;
+  border-radius: 0.3em !important;
+}
+.preset-kinh-mo .layout-stat .value {
+  background: linear-gradient(180deg, #ffffff 0%, #ffd166 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+  text-shadow: none;
+}
+.preset-kinh-mo .rule {
+  background: linear-gradient(90deg, #ffd166, #ff9ecb);
+}
+
+/* Thẻ, chip, nút, khung: kính tối trong mờ, viền sáng, bo tròn lớn */
+.preset-kinh-mo .card,
+.preset-kinh-mo .point,
+.preset-kinh-mo .frame {
+  border: 1.5px solid var(--surface-line);
+}
+.preset-kinh-mo .chip {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.preset-kinh-mo .chip svg {
+  color: var(--accent-2);
+}
+.preset-kinh-mo .chip.is-accent {
+  background: var(--accent);
+  border-color: #ffffff;
+}
+.preset-kinh-mo .chip.is-accent svg {
+  color: var(--on-accent);
+}
+.preset-kinh-mo .chip.is-cool {
+  background: var(--accent-2-soft);
+  border-color: rgba(127, 243, 230, 0.6);
+}
+.preset-kinh-mo .icon-tile {
+  border-radius: 34%;
+  box-shadow: 0 14px 34px rgba(10, 4, 50, 0.4);
+}
+.preset-kinh-mo .icon-tile.is-soft {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--accent);
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+}
+.preset-kinh-mo .browser {
+  border-radius: 40px;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: rgba(24, 14, 88, 0.7);
+  box-shadow:
+    0 40px 90px rgba(10, 4, 50, 0.55),
+    0 0 0 12px rgba(255, 255, 255, 0.07);
+}
+.preset-kinh-mo .browser .bar {
+  background: rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+}
+.preset-kinh-mo .url-pill {
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.14);
+}
+.preset-kinh-mo .button {
+  background: linear-gradient(90deg, #ffd166, #ff9ecb);
+  color: var(--on-accent);
+  box-shadow: 0 24px 60px rgba(10, 4, 50, 0.5);
+}
+.preset-kinh-mo .pulse {
+  animation-name: km-pulse;
+}
+@keyframes km-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 28px rgba(255, 209, 102, 0);
+  }
+}
