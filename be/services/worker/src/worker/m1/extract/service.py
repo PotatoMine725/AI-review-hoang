@@ -28,6 +28,7 @@ from worker.m1.extract.evidence import (
     name_candidates,
     norm,
     repair_evidence,
+    strip_source_prefix,
     value_warnings,
 )
 from worker.m1.extract.merge import merge, price_conflicts
@@ -340,6 +341,7 @@ async def extract_product(
         pkb, docs, iter_all_docs(docs, crawl_result, page_store, s.raw_page_types), index
     )
     plan_warnings = fix_plans(pkb, docs)
+    plan_warnings += strip_source_prefix(pkb)
     # Trước mọi bước kiểm evidence: evidence mới (nguyên văn) quyết định số liệu và độ phủ section
     plan_warnings += add_block_context(pkb, docs)
     ev_warnings, ratio, n_facts = _check_evidence(pkb, index)
