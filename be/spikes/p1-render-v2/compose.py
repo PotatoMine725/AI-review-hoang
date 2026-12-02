@@ -36,7 +36,7 @@ RATIO_CLASS = {"9:16": "r916", "16:9": "r169"}
 TEMPLATES_FILE = TEMPLATE_DIR / "templates.json"
 TRANSITIONS = {
     "zoom", "slide", "wipe", "flash", "fade", "skew", "pixel", "bounce", "rise", "glitch", "drift",
-    "none",
+    "split", "none",
 }  # fmt: skip
 
 

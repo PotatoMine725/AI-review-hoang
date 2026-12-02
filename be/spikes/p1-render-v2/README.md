@@ -299,6 +299,13 @@ yên, các cảnh nối cứng. Bản này thêm:
   hơi nghiêng), camera đẩy chậm. Cả ba dùng lại layout gốc (`claim → punch`), không blur/backdrop-filter.
   Mẫu dựng: `plans/template-sample-34s.json` (bản 33,9 s của plan 40–45 s, bỏ cảnh ghép PDF; chạy với
   `P1_RENDER_MIN_TOTAL_S=30 P1_RENDER_MAX_TOTAL_S=40`, thêm `"template": "<id>"` vào plan để chọn).
+- **Template `chia-doi`** (2/12, split screen): nửa trên = clip thao tác thật (Playwright) hoặc ảnh/minh
+  hoạ, nửa dưới = tấm nền tối bo góc viền xanh chanh chứa tiêu đề, bước đang nói tới và **thanh giọng đọc**
+  (biểu tượng + 5 thanh sóng nhảy theo nhịp, thay cho avatar vì MVP chưa có avatar). Phụ đề đốt sau bằng ASS
+  nằm trong nửa dưới. Bộ layout riêng `split_hook`, `split_stat`, `split_clip`, `split_claim` (thay cả `claim`
+  lẫn `punch`), `split_cta`, cùng props với layout gốc; preset `chia-doi`; chuyển cảnh `split` (mở từ đường
+  ngang ở giữa). 9:16: clip tràn ngang ở nửa trên (cắt theo `crop_by_ratio`, ~1,15); 16:9: clip căn giữa dải
+  trên, tiêu đề và bước nằm cùng một hàng ở dải dưới.
 - **Âm thanh** (`render.audio_mix`): `plan.audio.music` = nhạc nền (lặp, nhỏ đi khi có giọng bằng
   sidechaincompress, mờ vào/ra), `sfx: pop` = tiếng pop tự tổng hợp (aevalsrc, không bản quyền)
   ở đầu mỗi câu trừ câu đầu. Worker: `PRODUCE_MUSIC` (file hoặc thư mục), `PRODUCE_MUSIC_DB`,

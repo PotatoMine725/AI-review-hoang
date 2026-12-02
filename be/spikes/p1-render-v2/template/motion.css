@@ -52,6 +52,9 @@
 .scene.tr-in-glitch {
   animation: tr-in-glitch 0.5s steps(1, end) both;
 }
+.scene.tr-in-split {
+  animation: tr-in-split 0.5s cubic-bezier(0.7, 0, 0.2, 1) both;
+}
 .scene.tr-in-drift {
   animation: tr-in-drift 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -173,6 +176,15 @@
     clip-path: inset(0 0 0 0);
     transform: none;
     filter: none;
+  }
+}
+/* Mở từ đường ngang ở giữa ra hai phía (cửa chớp), hợp với màn hình chia đôi. */
+@keyframes tr-in-split {
+  from {
+    clip-path: inset(50% 0 50% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
   }
 }
 /* Trôi vào êm, hơi nghiêng (kiểu kính mờ). */

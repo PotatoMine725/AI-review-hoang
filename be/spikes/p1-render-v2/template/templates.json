@@ -1,5 +1,5 @@
 {
-  "_doc": "Thư viện template video: mỗi template = cách ghép các khối cảnh (layout) + chuyển cảnh + chuyển động. Plan chọn bằng trường `template` (bỏ trống = default). layouts: đổi layout của plan sang khối khác cùng props (vd claim → punch). transitions: kiểu vào cảnh, xoay vòng từ cảnh thứ 2 (zoom | slide | wipe | flash | fade | skew | pixel | bounce | rise | glitch | drift | none). camera: đẩy chậm suốt cảnh. words: chữ tiêu đề hiện từng từ. exit: hiệu ứng ra cảnh. preset: bộ màu/font riêng (đè preset của plan). ranked: layout được đánh số đếm ngược (3, 2, 1). sfx: tiếng hiệu ứng ở đầu mỗi câu (pop | none).",
+  "_doc": "Thư viện template video: mỗi template = cách ghép các khối cảnh (layout) + chuyển cảnh + chuyển động. Plan chọn bằng trường `template` (bỏ trống = default). layouts: đổi layout của plan sang khối khác cùng props (vd claim → punch). transitions: kiểu vào cảnh, xoay vòng từ cảnh thứ 2 (zoom | slide | wipe | flash | fade | skew | pixel | bounce | rise | glitch | drift | split | none). camera: đẩy chậm suốt cảnh. words: chữ tiêu đề hiện từng từ. exit: hiệu ứng ra cảnh. preset: bộ màu/font riêng (đè preset của plan). ranked: layout được đánh số đếm ngược (3, 2, 1). sfx: tiếng hiệu ứng ở đầu mỗi câu (pop | none).",
   "default": "nhip-nhanh",
   "templates": {
     "nhip-nhanh": {
@@ -126,6 +126,26 @@
         "drift"
       ],
       "camera": true,
+      "words": true,
+      "exit": false,
+      "sfx": "none"
+    },
+    "chia-doi": {
+      "name": "Chia đôi",
+      "description": "Split screen: nửa trên là clip thao tác thật, nửa dưới là tiêu đề, phụ đề và thanh giọng đọc.",
+      "preset": "chia-doi",
+      "layouts": {
+        "hook": "split_hook",
+        "stat": "split_stat",
+        "feature_clip": "split_clip",
+        "claim": "split_claim",
+        "punch": "split_claim",
+        "cta": "split_cta"
+      },
+      "transitions": [
+        "split"
+      ],
+      "camera": false,
       "words": true,
       "exit": false,
       "sfx": "none"
