@@ -189,3 +189,12 @@ def test_explicit_empty_assets_path_is_not_replaced_by_default(tmp_path: Path) -
     video = FakeVideo()
     run(make(tmp_path, db, video, assets_path=str(assets)))
     assert db.by_id("v1")["status"] == "failed" and video.requests == []
+
+
+def test_assets_path_expands_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    db, assets = setup(tmp_path, assets_path="~/assets.json")
+    video = FakeVideo()
+    run(make(tmp_path, db, video))
+    assert video.requests[0].assets_path == assets

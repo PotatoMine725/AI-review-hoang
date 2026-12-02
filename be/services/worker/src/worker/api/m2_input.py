@@ -63,7 +63,7 @@ def load_default_permitted_assets(path: str, product_id: str) -> list[dict[str, 
     if not path:
         return []
     try:
-        items = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        items = json.loads(Path(path).expanduser().read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as e:
         raise DefaultAssetsError(f"WORKER_PERMITTED_ASSETS không đọc được ({path}): {e}") from e
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):

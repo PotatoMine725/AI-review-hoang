@@ -225,7 +225,8 @@ class JobRunner:
                 "thiếu assets_path (đường dẫn assets.json): đặt options.assets_path hoặc "
                 "WORKER_ASSETS_PATH"
             )
-        assets_path = Path(assets).absolute()  # render chạy ở thư mục khác (cwd của spike)
+        # Tuyệt đối vì render chạy ở thư mục khác (cwd của spike); `~` mở rộng theo máy render.
+        assets_path = Path(assets).expanduser().absolute()
         if not assets_path.is_file():
             raise StepError(f"assets.json không có trên máy render: {assets_path}")
         mode = options.get("mode", "preview")
