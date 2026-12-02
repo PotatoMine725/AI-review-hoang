@@ -1,0 +1,38 @@
+[
+  {
+    "asset_id": "pdfcraft-pagenum",
+    "kind": "screen_recording",
+    "source_id": null,
+    "allowed_use": [
+      "internal_demo"
+    ],
+    "rights_basis": "Clip tự quay: mở Page Numbers, chọn vị trí, Apply, hiện số trang. Nhóm tự quay giao diện PDFCraft cho demo nội bộ P1 (#52)."
+  },
+  {
+    "asset_id": "pdfcraft-word-export",
+    "kind": "screen_recording",
+    "source_id": null,
+    "allowed_use": [
+      "internal_demo"
+    ],
+    "rights_basis": "Clip tự quay: menu Save & Export → Export as Word (.docx). Nhóm tự quay giao diện PDFCraft cho demo nội bộ P1 (#52)."
+  },
+  {
+    "asset_id": "pdfcraft-word-result",
+    "kind": "screen_recording",
+    "source_id": null,
+    "allowed_use": [
+      "internal_demo"
+    ],
+    "rights_basis": "Clip tự quay: file Word sau khi xuất. Nhóm tự quay giao diện PDFCraft cho demo nội bộ P1 (#52)."
+  },
+  {
+    "asset_id": "pdfcraft-merge",
+    "kind": "screen_recording",
+    "source_id": null,
+    "allowed_use": [
+      "internal_demo"
+    ],
+    "rights_basis": "Clip tự quay: Combine Files & Merge PDF, thêm tài liệu thứ hai, Append. Nhóm tự quay giao diện PDFCraft cho demo nội bộ P1 (#52)."
+  }
+]

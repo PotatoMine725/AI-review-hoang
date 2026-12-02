@@ -10,6 +10,7 @@ Ghi luôn đi qua RPC `service_role`; quyền sở hữu khi duyệt do RPC ki�
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
@@ -32,7 +33,12 @@ from worker.api.deps import (
 )
 from worker.api.errors import ApiError, DatabaseError
 from worker.api.generator import ScriptGenerationError, ScriptGenerator
-from worker.api.m2_input import build_m2_input, input_context
+from worker.api.m2_input import (
+    DefaultAssetsError,
+    build_m2_input,
+    input_context,
+    load_default_permitted_assets,
+)
 from worker.api.schemas import (
     CrawlRequest,
     JobCreated,
@@ -52,6 +58,8 @@ from worker.m1.url import InvalidUrlError, normalize_product_url
 from worker.produce.catalog import CatalogError, catalog, check_choice
 from worker.produce.config import ProduceConfig
 from worker.settings import Settings
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -281,6 +289,7 @@ async def generate_script(
     who: AnyoneDep,
     db: Db,
     generator: Annotated[ScriptGenerator | None, Depends(get_script_generator)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> Any:
     """Sinh script (M2) từ PKB `approved` rồi lưu thành revision `draft`. Chạy đồng bộ (LLM)."""
     pid = str(product_id)
@@ -308,9 +317,16 @@ async def generate_script(
     pkb = _one(rows, "PKB version")
     if pkb["status"] != "approved":
         raise ApiError(422, f"PKB version {body.knowledge_version} chưa được duyệt")
-    m2_input = build_m2_input(
-        pid, body.knowledge_version, pkb, body.permitted_assets, body.content_context
-    )
+    # Request không gửi `permitted_assets` (khác với gửi `[]`) thì dùng mặc định của máy chủ.
+    if "permitted_assets" in body.model_fields_set:
+        permitted = body.permitted_assets
+    else:
+        try:
+            permitted = load_default_permitted_assets(settings.permitted_assets_path, pid)
+        except DefaultAssetsError as e:
+            log.error("%s", e)  # chi tiết (đường dẫn máy chủ) chỉ ghi log, không trả cho client
+            raise ApiError(503, "cấu hình permitted_assets mặc định của worker không hợp lệ") from e
+    m2_input = build_m2_input(pid, body.knowledge_version, pkb, permitted, body.content_context)
     try:
         qa = [f.model_dump(exclude_none=True) for f in body.qa_feedback]
         script = await generator(m2_input, qa or None)
@@ -332,7 +348,7 @@ async def generate_script(
             # Lưu phần input không suy ra được từ PKB để runner video kiểm lại kịch bản.
             "p_report": {
                 **script.report,
-                "input": input_context(body.permitted_assets, body.content_context),
+                "input": input_context(permitted, body.content_context),
             },
             "p_cost_breakdown": script.cost_breakdown,
         },

@@ -22,7 +22,8 @@ test('parseAssets and videoOptions validate worker inputs', () => {
   assert.throws(() => parseAssets('{'), /JSON/);
   assert.throws(() => parseAssets('{"a":1}'), /mảng/);
   assert.deepEqual(videoOptions({ assetsPath: ' D:/a.json ', mode: 'preview', ratios: ['16:9'] }), { assets_path: 'D:/a.json', mode: 'preview', ratios: ['16:9'] });
-  assert.throws(() => videoOptions({ assetsPath: '', mode: 'final', ratios: ['16:9'] }), /assets_path/);
+  // assets_path bỏ trống thì không gửi, worker dùng WORKER_ASSETS_PATH
+  assert.deepEqual(videoOptions({ assetsPath: ' ', mode: 'final', ratios: ['16:9'] }), { mode: 'final', ratios: ['16:9'] });
   assert.throws(() => videoOptions({ assetsPath: 'x', mode: 'final', ratios: [] }), /tỉ lệ/);
   assert.equal(isActiveJob({ status: 'running' }), true);
   assert.equal(isActiveJob({ status: 'completed' }), false);

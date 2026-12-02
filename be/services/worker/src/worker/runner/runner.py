@@ -214,10 +214,19 @@ class JobRunner:
             raise StepError("job video thiếu script_revision hoặc pkb_version")
         options = (job.get("input_snapshot") or {}).get("options") or {}
 
+        # Job không nêu thì dùng mặc định của máy render (`WORKER_ASSETS_PATH`).
         assets = options.get("assets_path")
+        if (
+            assets is None
+        ):  # chỉ khi không nêu; giá trị nêu mà sai (rỗng, không phải chuỗi) thì báo lỗi
+            assets = self._settings.assets_path
         if not isinstance(assets, str) or not assets:
-            raise StepError("input_snapshot.options thiếu assets_path (đường dẫn assets.json)")
-        assets_path = Path(assets).absolute()  # render chạy ở thư mục khác (cwd của spike)
+            raise StepError(
+                "thiếu assets_path (đường dẫn assets.json): đặt options.assets_path hoặc "
+                "WORKER_ASSETS_PATH"
+            )
+        # Tuyệt đối vì render chạy ở thư mục khác (cwd của spike); `~` mở rộng theo máy render.
+        assets_path = Path(assets).expanduser().absolute()
         if not assets_path.is_file():
             raise StepError(f"assets.json không có trên máy render: {assets_path}")
         mode = options.get("mode", "preview")

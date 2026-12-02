@@ -7,7 +7,9 @@ trong `script_revisions.report["input"]`, nên dựng lại ra đúng input đã
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 M2_INPUT_VERSION = "p1-ac-03-input.v1-draft"
@@ -45,3 +47,30 @@ def input_context(
     if content_context is not None:
         ctx["content_context"] = content_context
     return ctx
+
+
+class DefaultAssetsError(RuntimeError):
+    """File `WORKER_PERMITTED_ASSETS` không đọc được hoặc sai dạng (lỗi cấu hình của máy chủ)."""
+
+
+def load_default_permitted_assets(path: str, product_id: str) -> list[dict[str, Any]]:
+    """Mặc định của `permitted_assets` từ file JSON (mảng object). Trống `path` = không có tư liệu.
+
+    File không cần `product_id`; mục nào thiếu thì điền `product_id` của product đang sinh
+    (validator M2 chỉ nhận asset có đúng `product_id`). Mục không có `product_id` áp dụng cho
+    mọi product: file là cấu hình của máy chủ, nên chỉ để tư liệu có quyền dùng cho mọi product.
+    """
+    if not path:
+        return []
+    try:
+        items = json.loads(Path(path).expanduser().read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as e:
+        raise DefaultAssetsError(f"WORKER_PERMITTED_ASSETS không đọc được ({path}): {e}") from e
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        raise DefaultAssetsError(f"WORKER_PERMITTED_ASSETS phải là mảng các object ({path})")
+    for i in items:
+        if not all(isinstance(i.get(k), str) and i[k] for k in ("asset_id", "kind")):
+            raise DefaultAssetsError(
+                f"WORKER_PERMITTED_ASSETS: mỗi mục cần asset_id và kind là chuỗi ({path})"
+            )
+    return [{**item, "product_id": item.get("product_id") or product_id} for item in items]

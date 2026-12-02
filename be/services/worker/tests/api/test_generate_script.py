@@ -164,3 +164,72 @@ def test_no_qa_feedback_passes_none(client: TestClient, db: FakeDb, gen: FakeGen
 def test_invalid_qa_feedback_is_422(client: TestClient, gen: FakeGenerator, bad: list) -> None:
     r = client.post(URL, json={**BODY, "qa_feedback": bad}, headers=SERVICE)
     assert r.status_code == 422
+
+
+def _use_default_assets(client: TestClient, path: str) -> None:
+    from worker.api.deps import get_settings
+
+    base = app.dependency_overrides[get_settings]()
+    app.dependency_overrides[get_settings] = lambda: base.model_copy(
+        update={"permitted_assets_path": path}
+    )
+
+
+def test_default_permitted_assets_when_omitted(
+    client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Any
+) -> None:
+    f = tmp_path / "pa.json"
+    f.write_text('[{"asset_id": "a1", "kind": "screen_recording"}]', encoding="utf-8")
+    _use_default_assets(client, str(f))
+    db.tables["product_knowledge"] = [PKB]
+    db.rpc_results["create_script_revision"] = 1
+    assert client.post(URL, json=BODY, headers=SERVICE).status_code == 201
+    expected = [{"asset_id": "a1", "kind": "screen_recording", "product_id": PRODUCT_ID}]
+    assert gen.inputs[0]["permitted_assets"] == expected
+    # lưu cùng revision để runner video kiểm lại đúng input đã dùng
+    saved = db.last("rpc:create_script_revision")["p_report"]["input"]
+    assert saved["permitted_assets"] == expected
+
+
+def test_explicit_permitted_assets_override_default(
+    client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Any
+) -> None:
+    f = tmp_path / "pa.json"
+    f.write_text('[{"asset_id": "a1"}]', encoding="utf-8")
+    _use_default_assets(client, str(f))
+    db.tables["product_knowledge"] = [PKB]
+    db.rpc_results["create_script_revision"] = 1
+    r = client.post(URL, json={**BODY, "permitted_assets": []}, headers=SERVICE)
+    assert r.status_code == 201 and gen.inputs[0]["permitted_assets"] == []
+
+
+def test_no_default_configured_means_empty(
+    client: TestClient, db: FakeDb, gen: FakeGenerator
+) -> None:
+    db.tables["product_knowledge"] = [PKB]
+    db.rpc_results["create_script_revision"] = 1
+    assert client.post(URL, json=BODY, headers=SERVICE).status_code == 201
+    assert gen.inputs[0]["permitted_assets"] == []
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "not json",
+        '{"asset_id": "a1"}',
+        "[1]",
+        '[{"asset_id": "a1"}]',
+        '[{"asset_id": [], "kind": "x"}]',
+    ],
+)
+def test_bad_default_assets_file_is_503(
+    client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Any, content: str
+) -> None:
+    f = tmp_path / "pa.json"
+    f.write_text(content, encoding="utf-8")
+    _use_default_assets(client, str(f))
+    db.tables["product_knowledge"] = [PKB]
+    r = client.post(URL, json=BODY, headers=SERVICE)
+    assert r.status_code == 503 and "permitted_assets" in r.json()["detail"]
+    assert str(tmp_path) not in r.json()["detail"]  # không lộ đường dẫn máy chủ
+    assert gen.inputs == []
