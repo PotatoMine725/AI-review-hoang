@@ -155,7 +155,7 @@ function ProductPanel({ product, onChanged }: { product: ProductRow; onChanged: 
       <div className="pl-row">
         <button className="primary-button" type="button" disabled={!approvedPkb || !!busy} onClick={() => run("script", "script", async () => {
           if (!approvedPkb) return;
-          await worker.generateScript(product.id, { knowledge_version: approvedPkb.version, idempotency_key: newKey("script"), parent_revision: script?.revision, permitted_assets: parseAssets(tech.assets).map(asset => ({ ...asset, product_id: product.id })) });
+          await worker.generateScript(product.id, { knowledge_version: approvedPkb.version, idempotency_key: newKey("script"), parent_revision: script?.revision, ...(tech.assets.trim() ? { permitted_assets: parseAssets(tech.assets).map(asset => ({ ...asset, product_id: product.id })) } : {}) });
         })}>{busy === "script" ? "Đang sinh (có thể vài phút)…" : script ? "Sinh bản mới" : "Sinh kịch bản"}</button>
       </div>
       {script && <>
@@ -172,8 +172,8 @@ function ProductPanel({ product, onChanged }: { product: ProductRow; onChanged: 
       <details open={techOpen} onToggle={event => setTechOpen(event.currentTarget.open)}>
         <summary>Tùy chọn kỹ thuật (tạm, đến khi BE có mặc định)</summary>
         <div className="pl-card">
-          <label className="pl-field">assets_path (đường dẫn assets.json trên máy render)<input type="text" value={tech.assetsPath} onChange={event => saveTech({ ...tech, assetsPath: event.target.value })} placeholder="D:/Code/.../assets.pdfcraft.json" /></label>
-          <label className="pl-field">permitted_assets (JSON, dùng khi sinh kịch bản; product_id tự điền)<textarea value={tech.assets} onChange={event => saveTech({ ...tech, assets: event.target.value })} placeholder='[{"asset_id":"pdfcraft-merge","kind":"screen_recording","source_id":null,"allowed_use":["internal_demo"],"rights_basis":"..."}]' /></label>
+          <label className="pl-field">assets_path (tuỳ chọn; trống = WORKER_ASSETS_PATH của worker)<input type="text" value={tech.assetsPath} onChange={event => saveTech({ ...tech, assetsPath: event.target.value })} placeholder="D:/Code/.../assets.pdfcraft.json" /></label>
+          <label className="pl-field">permitted_assets (tuỳ chọn; trống = WORKER_PERMITTED_ASSETS của worker; product_id tự điền)<textarea value={tech.assets} onChange={event => saveTech({ ...tech, assets: event.target.value })} placeholder='[{"asset_id":"pdfcraft-merge","kind":"screen_recording","source_id":null,"allowed_use":["internal_demo"],"rights_basis":"..."}]' /></label>
         </div>
       </details>
       <RenderPicker choice={choice} onChange={saveChoice} disabled={!!busy} />
