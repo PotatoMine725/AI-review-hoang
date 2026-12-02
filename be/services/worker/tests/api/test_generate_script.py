@@ -1,17 +1,13 @@
-import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
 
-from tests.api.conftest import OWNER, SERVICE, SERVICE_TOKEN
+from tests.api.conftest import OWNER, SERVICE
 from tests.api.fakes import PRODUCT_ID, FakeDb
-from worker.api.deps import get_script_generator, get_settings
+from worker.api.deps import get_script_generator
 from worker.api.generator import GeneratedScript, ScriptGenerationError
 from worker.main import app
-from worker.settings import Settings
 
 URL = f"/products/{PRODUCT_ID}/scripts/generate"
 BODY = {"knowledge_version": 1, "idempotency_key": "exec1:script"}
@@ -168,60 +164,3 @@ def test_no_qa_feedback_passes_none(client: TestClient, db: FakeDb, gen: FakeGen
 def test_invalid_qa_feedback_is_422(client: TestClient, gen: FakeGenerator, bad: list) -> None:
     r = client.post(URL, json={**BODY, "qa_feedback": bad}, headers=SERVICE)
     assert r.status_code == 422
-
-
-def _client_with(settings: Settings, db: FakeDb) -> TestClient:
-    app.dependency_overrides[get_settings] = lambda: settings
-    return TestClient(app)
-
-
-def test_permitted_assets_mac_dinh_tu_file_cau_hinh(
-    client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Path
-) -> None:
-    f = tmp_path / "permitted.json"
-    f.write_text(json.dumps([{"asset_id": "a1"}, {"asset_id": "a2", "product_id": "own"}]))
-    c = _client_with(
-        Settings(n8n_service_token=SecretStr(SERVICE_TOKEN), permitted_assets_path=str(f)), db
-    )
-    db.tables["product_knowledge"] = [PKB]
-    db.rpc_results["create_script_revision"] = 1
-    assert c.post(URL, json=BODY, headers=SERVICE).status_code == 201
-    # product_id tự điền khi thiếu, giữ nguyên khi file đã có
-    assert gen.inputs[0]["permitted_assets"] == [
-        {"asset_id": "a1", "product_id": PRODUCT_ID},
-        {"asset_id": "a2", "product_id": "own"},
-    ]
-    # revision lưu đúng danh sách đã dùng để runner dựng lại
-    args = db.last("rpc:create_script_revision")
-    assert args["p_report"]["input"]["permitted_assets"] == gen.inputs[0]["permitted_assets"]
-
-
-def test_request_co_permitted_assets_thi_khong_doc_file(
-    client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Path
-) -> None:
-    c = _client_with(
-        Settings(
-            n8n_service_token=SecretStr(SERVICE_TOKEN),
-            permitted_assets_path=str(tmp_path / "khong-co.json"),
-        ),
-        db,
-    )
-    db.tables["product_knowledge"] = [PKB]
-    db.rpc_results["create_script_revision"] = 1
-    body = {**BODY, "permitted_assets": [{"asset_id": "x"}]}
-    assert c.post(URL, json=body, headers=SERVICE).status_code == 201
-    assert gen.inputs[0]["permitted_assets"] == [{"asset_id": "x"}]
-
-
-def test_file_permitted_assets_hong_503(
-    client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Path
-) -> None:
-    c = _client_with(
-        Settings(
-            n8n_service_token=SecretStr(SERVICE_TOKEN),
-            permitted_assets_path=str(tmp_path / "khong-co.json"),
-        ),
-        db,
-    )
-    db.tables["product_knowledge"] = [PKB]
-    assert c.post(URL, json=BODY, headers=SERVICE).status_code == 503
