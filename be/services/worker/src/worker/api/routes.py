@@ -10,6 +10,7 @@ Ghi luôn đi qua RPC `service_role`; quyền sở hữu khi duyệt do RPC ki�
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
@@ -57,6 +58,8 @@ from worker.m1.url import InvalidUrlError, normalize_product_url
 from worker.produce.catalog import CatalogError, catalog, check_choice
 from worker.produce.config import ProduceConfig
 from worker.settings import Settings
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -321,7 +324,8 @@ async def generate_script(
         try:
             permitted = load_default_permitted_assets(settings.permitted_assets_path, pid)
         except DefaultAssetsError as e:
-            raise ApiError(503, str(e)) from e
+            log.error("%s", e)  # chi tiết (đường dẫn máy chủ) chỉ ghi log, không trả cho client
+            raise ApiError(503, "cấu hình permitted_assets mặc định của worker không hợp lệ") from e
     m2_input = build_m2_input(pid, body.knowledge_version, pkb, permitted, body.content_context)
     try:
         qa = [f.model_dump(exclude_none=True) for f in body.qa_feedback]

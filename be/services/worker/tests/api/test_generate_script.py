@@ -212,7 +212,16 @@ def test_no_default_configured_means_empty(
     assert gen.inputs[0]["permitted_assets"] == []
 
 
-@pytest.mark.parametrize("content", ["not json", '{"asset_id": "a1"}', "[1]"])
+@pytest.mark.parametrize(
+    "content",
+    [
+        "not json",
+        '{"asset_id": "a1"}',
+        "[1]",
+        '[{"asset_id": "a1"}]',
+        '[{"asset_id": [], "kind": "x"}]',
+    ],
+)
 def test_bad_default_assets_file_is_503(
     client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Any, content: str
 ) -> None:
@@ -221,5 +230,6 @@ def test_bad_default_assets_file_is_503(
     _use_default_assets(client, str(f))
     db.tables["product_knowledge"] = [PKB]
     r = client.post(URL, json=BODY, headers=SERVICE)
-    assert r.status_code == 503 and "WORKER_PERMITTED_ASSETS" in r.json()["detail"]
+    assert r.status_code == 503 and "permitted_assets" in r.json()["detail"]
+    assert str(tmp_path) not in r.json()["detail"]  # không lộ đường dẫn máy chủ
     assert gen.inputs == []

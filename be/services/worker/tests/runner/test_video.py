@@ -182,3 +182,10 @@ def test_job_assets_path_wins_over_default(tmp_path: Path) -> None:
     run(make(tmp_path, db, video, assets_path=str(tmp_path / "other.json")))
     assert db.by_id("v1")["status"] == "completed"
     assert video.requests[0].assets_path == assets
+
+
+def test_explicit_empty_assets_path_is_not_replaced_by_default(tmp_path: Path) -> None:
+    db, assets = setup(tmp_path, assets_path="")
+    video = FakeVideo()
+    run(make(tmp_path, db, video, assets_path=str(assets)))
+    assert db.by_id("v1")["status"] == "failed" and video.requests == []

@@ -170,7 +170,7 @@ function ProductPanel({ product, onChanged }: { product: ProductRow; onChanged: 
       <h2>4. Video</h2>
       {!approvedScript && <p className="pl-muted">Cần duyệt kịch bản trước.</p>}
       <details open={techOpen} onToggle={event => setTechOpen(event.currentTarget.open)}>
-        <summary>Tùy chọn kỹ thuật (tạm, đến khi BE có mặc định)</summary>
+        <summary>Tùy chọn kỹ thuật (ghi đè mặc định của worker)</summary>
         <div className="pl-card">
           <label className="pl-field">assets_path (tuỳ chọn; trống = WORKER_ASSETS_PATH của worker)<input type="text" value={tech.assetsPath} onChange={event => saveTech({ ...tech, assetsPath: event.target.value })} placeholder="D:/Code/.../assets.pdfcraft.json" /></label>
           <label className="pl-field">permitted_assets (tuỳ chọn; trống = WORKER_PERMITTED_ASSETS của worker; product_id tự điền)<textarea value={tech.assets} onChange={event => saveTech({ ...tech, assets: event.target.value })} placeholder='[{"asset_id":"pdfcraft-merge","kind":"screen_recording","source_id":null,"allowed_use":["internal_demo"],"rights_basis":"..."}]' /></label>

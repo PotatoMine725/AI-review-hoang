@@ -215,7 +215,11 @@ class JobRunner:
         options = (job.get("input_snapshot") or {}).get("options") or {}
 
         # Job không nêu thì dùng mặc định của máy render (`WORKER_ASSETS_PATH`).
-        assets = options.get("assets_path") or self._settings.assets_path
+        assets = options.get("assets_path")
+        if (
+            assets is None
+        ):  # chỉ khi không nêu; giá trị nêu mà sai (rỗng, không phải chuỗi) thì báo lỗi
+            assets = self._settings.assets_path
         if not isinstance(assets, str) or not assets:
             raise StepError(
                 "thiếu assets_path (đường dẫn assets.json): đặt options.assets_path hoặc "
