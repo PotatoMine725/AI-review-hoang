@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accountFromUser, loginDestination, normalizeEmail, validateRegistration } from '../src/features/auth/model.ts';
+import { accountFromUser, loginDestination, normalizeEmail, resolveAuthBypass, validateRegistration } from '../src/features/auth/model.ts';
 
 test('registration validates identity and confirmation', () => {
   assert.equal(normalizeEmail('  Creator@Example.com '), 'creator@example.com');
@@ -25,4 +25,18 @@ test('login return paths remain internal and role-aware', () => {
   assert.equal(loginDestination('/admin/pkb', 'admin'), '/admin/pkb');
   assert.equal(loginDestination('https://evil.example', 'creator'), '/creator/create');
   assert.equal(loginDestination(null, 'admin'), '/admin/users');
+});
+
+test('auth bypass is off unless flagged, non-production and pointed at a local Supabase', () => {
+  const on = { flag: '1', nodeEnv: 'development', supabaseUrl: 'http://127.0.0.1:54321' };
+  assert.deepEqual(resolveAuthBypass(on), { email: 'dev@reviewlab.local', password: 'dev-password-123', name: 'Dev', role: 'creator' });
+  assert.equal(resolveAuthBypass({ ...on, flag: undefined }), null);
+  assert.equal(resolveAuthBypass({ ...on, flag: 'true' }), null);
+  assert.equal(resolveAuthBypass({ ...on, nodeEnv: 'production' }), null);
+  assert.equal(resolveAuthBypass({ ...on, supabaseUrl: 'https://abc.supabase.co' }), null);
+  assert.equal(resolveAuthBypass({ ...on, supabaseUrl: 'http://localhost.evil.com:54321' }), null);
+  assert.equal(resolveAuthBypass({ ...on, supabaseUrl: undefined }), null);
+  assert.equal(resolveAuthBypass({ ...on, supabaseUrl: 'http://localhost:54321' })?.role, 'creator');
+  assert.equal(resolveAuthBypass({ ...on, role: 'admin', email: ' Me@Test.Local ' })?.role, 'admin');
+  assert.equal(resolveAuthBypass({ ...on, email: ' Me@Test.Local ' })?.email, 'me@test.local');
 });
