@@ -334,6 +334,28 @@ def test_moi_template_hop_le_va_layout_thay_the_co_that() -> None:
         load_template("khong-co")
 
 
+def test_template_co_preset_va_chuyen_canh_co_css() -> None:
+    """Preset phải có file CSS với lớp `.preset-<id>`, mỗi kiểu chuyển cảnh phải có `.tr-in-<kiểu>`
+    trong motion.css và nằm trong `Transition` của plan (kiểu lạ làm cảnh hiện không hiệu ứng)."""
+    from typing import get_args
+
+    from compose import TEMPLATES_FILE, TRANSITIONS, load_template
+    from plan import Transition
+
+    motion = (ROOT / "template" / "motion.css").read_text(encoding="utf-8")
+    data = json.loads(TEMPLATES_FILE.read_text(encoding="utf-8"))
+    assert set(get_args(Transition)) == TRANSITIONS
+    for name in data["templates"]:
+        tpl = load_template(name)
+        if tpl.get("preset"):
+            css = (ROOT / "template" / "presets" / f"{tpl['preset']}.css").read_text(
+                encoding="utf-8"
+            )
+            assert f".preset-{tpl['preset']}" in css
+        for kind in tpl["transitions"]:
+            assert kind == "none" or f".tr-in-{kind}" in motion
+
+
 def test_apply_template_doi_layout_va_xoay_vong_chuyen_canh() -> None:
     from compose import apply_template
 

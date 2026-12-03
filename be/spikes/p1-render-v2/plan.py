@@ -19,9 +19,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 Layout = Literal[
     "hook", "stat", "feature_clip", "claim", "punch", "cta",
     "count_hook", "count_card", "count_clip", "count_cta",
+    "split_hook", "split_stat", "split_clip", "split_claim", "split_cta",
 ]  # fmt: skip
 Transition = Literal[
-    "zoom", "slide", "wipe", "flash", "fade", "skew", "pixel", "bounce", "none"
+    "zoom", "slide", "wipe", "flash", "fade", "skew", "pixel", "bounce", "rise", "glitch", "drift",
+    "split", "none",
 ]  # fmt: skip
 Ratio = Literal["9:16", "16:9"]
 
