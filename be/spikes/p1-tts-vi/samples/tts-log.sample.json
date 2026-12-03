@@ -2,7 +2,7 @@
   "1": {
     "segment_id": "s01-hook",
     "voice_text": "Bạn còn mất cả buổi chỉ để làm một video review?",
-    "normalized": "Bạn còn mất cả buổi chỉ để làm một Vi đi ô Ri viu?",
+    "normalized": "Bạn còn mất cả buổi chỉ để làm một video review?",
     "path": "s01.wav",
     "duration_s": 3.28,
     "gen_s": 3.33,

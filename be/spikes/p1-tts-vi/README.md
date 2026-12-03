@@ -275,3 +275,12 @@ Phạm vi P1 theo lead (18/10): ưu tiên 1 TTS chạy được; Gemini là kh�
 - [ ] Đo lại RTF/RAM trên máy worker thật.
 - [ ] Làm rõ license/nguồn dữ liệu giọng (cờ 1–5 ở trên). Usage TTS theo #74.
 - [ ] (Khảo sát thêm, không chặn) Gemini: khi có ảnh quota AI Studio thì chạy `gemini/run.py --live` (tối đa ~15 lần gọi) và thêm vào bộ nghe.
+
+## Từ tiếng Anh và ngắt nghỉ với VieNeu (12/2026)
+
+Phản hồi khi nghe video thật: "Free" đọc sai trong lời thoại trộn Việt-Anh, ngắt nghỉ giữa câu chưa hợp lý. Hai nguyên nhân đã đo được:
+
+1. **Bảng phiên âm kiểu Piper làm hỏng VieNeu.** SDK có g2p riêng đọc tiếng Anh bằng IPA (`phonemize_text("Free")` → `fɹˈiː`). Chữ "Phri" trong bảng bị g2p đọc là chữ cái P-H-R-I (`pˈiːˈeɪtʃ ɹˈi`, "pi-ếch-ri"); tương tự "Prô" → "pê-rô", "Plát" → "pê-lát", "Clốt" → "sê-lốt". Whisper `small` nghe bản cũ thành "factory", "Peruro", "Pirate", "Pedro"; bản để nguyên nghe đúng "Free", "Pro". Bảng của VieNeu nay chỉ còn `TP.HCM`/`TPHCM`. Từ viết HOA như `FREE`, `SALE` không còn bị đánh vần "ép a i i" (`_CAPS_WORDS`); viết tắt thật (SEO, PDF) vẫn đánh vần.
+2. **`max_chars=60` cắt giữa câu.** Mỗi segment là một câu dài 55–80 ký tự; SDK cắt ở từ nối, chốt dấu chấm giả và chèn nghỉ 0,5 s ("…gói Individual Free." | "để bắt đầu…", "…làm việc thông minh." | "và hiệu quả…"). Worker nay dùng `tts_max_chars=160` (cả câu một lần sinh) và `add_clause_breaks` thêm phẩy trước "nhưng/nên/vì/nếu/để…" ở câu dài chưa có dấu ngắt, để model tự nghỉ ~0,3 s đúng ranh giới vế. Chỉ đổi lời đọc, phụ đề vẫn là chữ gốc.
+
+Tái hiện: `vieneu/ab_mixed_lang.py` (sinh A/B + phoneme + khoảng nghỉ đo trên wav) và `vieneu/ab_asr_check.py` (Whisper chép lại). Số đo chỉ là chỉ báo, cần nghe bằng tai. Chưa chỉnh prompt M2 (`worker/m2/contract` chép nguyên từ prompt của Định); nếu muốn bớt tiếng Anh không cần thiết thì sửa ở đó.

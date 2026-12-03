@@ -5,6 +5,7 @@ import pytest
 from tts_common import (
     DEFAULT_PRONUNCIATIONS,
     PRONUNCIATIONS_BY_PROVIDER,
+    add_clause_breaks,
     load_pronunciations,
     normalize_vi,
     normalizer_for,
@@ -103,13 +104,13 @@ def test_pronunciations(text: str, expected: str) -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        # QA 21/10: ElevenLabs để nguyên (4-5/5), phiên âm "I lép ven Láp" chỉ 2/5 trên cả 3 cấu hình VieNeu
-        ("Gói Pro của ElevenLabs", "Gói Prô của ElevenLabs"),
-        # `&` -> "en" (Lock&Lock 5/5); tên giữ nguyên, không phiên âm "Lốc"
+        # VieNeu đọc tiếng Anh bằng g2p riêng: để nguyên, KHÔNG phiên âm kiểu Piper ("Phri" -> "pi-ếch-ri")
+        ("Gói Pro của ElevenLabs", "Gói Pro của ElevenLabs"),
+        ("Gói Individual Free", "Gói Individual Free"),
         ("Bình Lock&Lock 500ml", "Bình Lock en Lock năm trăm mi li lít"),
-        # chưa đổi: QA chưa nghe bản để nguyên của Starter/Pro
-        ("Gói Starter", "Gói Sờ ta tơ"),
-        ("Dùng AI tạo video", "Dùng ây ai tạo Vi đi ô"),
+        ("Gói Starter", "Gói Starter"),
+        ("Dùng AI tạo video", "Dùng ây ai tạo video"),
+        ("ở TP.HCM", "ở Thành phố Hồ Chí Minh"),  # mở rộng tên tiếng Việt vẫn giữ
     ],
 )
 def test_pronunciations_vieneu(text: str, expected: str) -> None:
@@ -131,9 +132,8 @@ def test_pronunciations_piper_unchanged(text: str, expected: str) -> None:
 def test_provider_tables() -> None:
     piper, vieneu = pronunciations_for("piper"), pronunciations_for("vieneu")
     assert piper == DEFAULT_PRONUNCIATIONS  # Piper giữ bảng cũ
-    assert set(piper) - set(vieneu) == {"ElevenLabs", "Lock&Lock"}
-    assert all(vieneu[k] == piper[k] for k in vieneu)  # mục còn lại CHƯA đổi, không suy rộng từ ElevenLabs
-    assert {"Starter", "Pro"} <= set(vieneu)
+    assert set(vieneu) == {"TP.HCM", "TPHCM"}  # phần còn lại để g2p của VieNeu đọc tiếng Anh
+    assert all(vieneu[k] == piper[k] for k in vieneu)
     with pytest.raises(KeyError, match="gemini"):
         pronunciations_for("gemini")
 
@@ -143,7 +143,7 @@ def test_load_pronunciations_merges_onto_provider_table(tmp_path: Path) -> None:
     f.write_text('{"PDF": "pi đi ép"}', encoding="utf-8")
     assert load_pronunciations(f)["ElevenLabs"] == "I lép ven Láp"  # mặc định = Piper (giữ hành vi cũ)
     vieneu = load_pronunciations(f, "vieneu")
-    assert "ElevenLabs" not in vieneu
+    assert "ElevenLabs" not in vieneu and "Free" not in vieneu
     assert vieneu["PDF"] == "pi đi ép"
 
 
@@ -212,3 +212,64 @@ def test_no_digits_left_in_trial_sentences() -> None:
         out = normalize_vi(text)
         assert not any(c.isdigit() for c in out), (sid, out)
         assert "/" not in out, (sid, out)  # ngày/phân số phải được đọc ra chữ, không để dấu /
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("FREE ship toàn quốc", "free ship toàn quốc"),  # từ tiếng Anh viết hoa: không đánh vần "ép a i i"
+        ("SALE sốc, HOT nhất", "sale sốc, hot nhất"),
+        ("Tối ưu SEO cho CEO", "Tối ưu ét i âu cho xi i âu"),  # viết tắt thật vẫn đánh vần
+        ("PDF và API", "pi đi ép và ây pi ai"),
+    ],
+)
+def test_caps_english_words_are_read_as_words(text: str, expected: str) -> None:
+    assert normalize_vi(text, None) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # câu dài chưa có phẩy: phẩy trước "để" (vế mục đích) cho model nghỉ đúng chỗ
+        (
+            "Khám phá ngay gói Individual Free để bắt đầu học tập nội dung cốt lõi.",
+            "Khám phá ngay gói Individual Free, để bắt đầu học tập nội dung cốt lõi.",
+        ),
+        # đã có phẩy: giữ nguyên
+        (
+            "Bạn có thể xem trước kết quả nhưng chưa tải về, vì cần đăng ký tài khoản miễn phí.",
+            "Bạn có thể xem trước kết quả nhưng chưa tải về, vì cần đăng ký tài khoản miễn phí.",
+        ),
+        (
+            "Tải lên hồ sơ của bạn lên hệ thống rất nhanh nhưng vẫn giữ nguyên chất lượng ban đầu.",
+            "Tải lên hồ sơ của bạn lên hệ thống rất nhanh, nhưng vẫn giữ nguyên chất lượng ban đầu.",
+        ),
+        # câu ngắn: không đụng
+        ("Gộp PDF để nộp hồ sơ.", "Gộp PDF để nộp hồ sơ."),
+        # "dùng để" là cụm động từ: không tách
+        (
+            "Đây là công cụ miễn phí dùng để gộp tách và nén tài liệu ngay trên trình duyệt.",
+            "Đây là công cụ miễn phí dùng để gộp tách và nén tài liệu ngay trên trình duyệt.",
+        ),
+        # "và" nối hai cụm tính từ: không thêm phẩy
+        (
+            "Công cụ giúp các bộ phận làm việc thông minh và hiệu quả hơn mỗi ngày.",
+            "Công cụ giúp các bộ phận làm việc thông minh và hiệu quả hơn mỗi ngày.",
+        ),
+        # nhiều câu: xử lý từng câu
+        (
+            "Gộp PDF rất nhanh. Khám phá ngay gói Individual Free để bắt đầu học tập nội dung cốt lõi.",
+            "Gộp PDF rất nhanh. Khám phá ngay gói Individual Free, để bắt đầu học tập nội dung cốt lõi.",
+        ),
+    ],
+)
+def test_add_clause_breaks(text: str, expected: str) -> None:
+    assert add_clause_breaks(text) == expected
+
+
+def test_clause_breaks_are_opt_in_and_idempotent() -> None:
+    text = "Khám phá ngay gói Individual Free để bắt đầu học tập nội dung cốt lõi."
+    assert normalize_vi(text, None) == text
+    once = normalize_vi(text, None, clause_breaks=True)
+    assert once != text
+    assert add_clause_breaks(once) == once

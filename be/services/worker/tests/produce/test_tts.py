@@ -86,3 +86,8 @@ def test_missing_venv_is_a_clear_error(tmp_path: Path) -> None:
     cfg = make_cfg(tmp_path / "a").model_copy(update={"tts_spike": tmp_path / "nowhere"})
     with pytest.raises(ProduceError, match="venv của spike TTS"):
         synthesize(SEGS, cfg, FakeRunner(), tmp_path / "w")
+
+
+def test_default_max_chars_keeps_a_whole_sentence_in_one_synthesis(tmp_path: Path) -> None:
+    # Mỗi segment là một câu 55–80 ký tự; 60 từng cắt giữa câu bằng dấu chấm giả và nghỉ 0,5 s.
+    assert make_cfg(tmp_path).tts_max_chars >= 120

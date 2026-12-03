@@ -4,8 +4,8 @@
 còn VieNeu đọc tên tiếng Anh để nguyên tự nhiên hơn
 (ElevenLabs để nguyên 4-5/5, phiên âm "I lép ven Láp" 2/5).
 - `PRONUNCIATIONS_BY_PROVIDER["piper"]`: bảng gốc, giữ nguyên.
-- `PRONUNCIATIONS_BY_PROVIDER["vieneu"]`: bảng gốc bỏ `ElevenLabs` và `Lock&Lock`. Các mục khác
-  (Starter, Pro...) CHƯA đổi vì QA chưa nghe bản để nguyên; không suy rộng từ ElevenLabs sang tên khác.
+- `PRONUNCIATIONS_BY_PROVIDER["vieneu"]`: chỉ còn `TP.HCM`/`TPHCM`. Từ tiếng Anh để nguyên cho g2p VieNeu đọc
+  (bảng phiên âm Piper làm VieNeu đọc sai, xem chú thích ở `VIENEU_PRONUNCIATIONS`).
 - `&` -> "en" không nằm trong bảng mà ở bước chuẩn hoá ký hiệu của `normalize_vi` (dùng cho mọi provider).
 Mở rộng: thêm dòng vào bảng của provider, hoặc truyền dict riêng / file JSON
 (`load_pronunciations(path, provider)`).
@@ -55,12 +55,13 @@ PIPER_PRONUNCIATIONS: dict[str, str] = {
     "TPHCM": "Thành phố Hồ Chí Minh",
 }
 
-# VieNeu đọc tên tiếng Anh để nguyên tốt hơn bản phiên âm (QA 21/10): bỏ ElevenLabs;
-# Lock&Lock đã có quy tắc `&` -> "en".
-_VIENEU_DROPPED = frozenset({"ElevenLabs", "Lock&Lock"})
-VIENEU_PRONUNCIATIONS: dict[str, str] = {
-    k: v for k, v in PIPER_PRONUNCIATIONS.items() if k not in _VIENEU_DROPPED
-}
+# VieNeu: bộ g2p của SDK đã đọc tiếng Anh bằng IPA ("Free" -> fɹˈiː, "Pro" -> pɹˈoʊ), nên để NGUYÊN chữ
+# tiếng Anh. Bảng phiên âm kiểu Piper làm hỏng: "Phri" bị g2p đọc thành chữ cái "pi-ếch-ri", "Prô" thành
+# "pê-rô", "Plát" thành "pê-lát", "Clốt" thành "sê-lốt" (đo bằng `phonemize_text`, 12/2026; QA 21/10 cũng thấy
+# ElevenLabs để nguyên tốt hơn phiên âm). Chỉ giữ phần mở rộng tên tiếng Việt, không phải phiên âm tiếng Anh.
+# `AI` không cần mục riêng: bước viết tắt của `normalize_vi` đọc thành "ây ai".
+_VIENEU_KEEP = frozenset({"TP.HCM", "TPHCM"})
+VIENEU_PRONUNCIATIONS: dict[str, str] = {k: v for k, v in PIPER_PRONUNCIATIONS.items() if k in _VIENEU_KEEP}
 
 PRONUNCIATIONS_BY_PROVIDER: dict[str, dict[str, str]] = {
     "piper": PIPER_PRONUNCIATIONS,
