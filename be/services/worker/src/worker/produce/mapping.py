@@ -260,12 +260,16 @@ class Mapper:
             )
         if spec.layout == "hook" and not self.script["hook"].get("fact_refs"):
             seg_id = self._hook_segment(spec)
-            if seg_id is None or not spec.seg_refs[seg_id]:
+            if (seg_id is None or not spec.seg_refs[seg_id]) and not spec.claims:
+                # Hook dạng câu hỏi/tình huống không mang claim (hợp lệ theo contract M2) thì tiêu
+                # đề trên hình lấy từ claim có nguồn của cảnh (xem _hook); không có claim nào thì
+                # chữ trên hình không có nguồn để gắn.
                 raise SceneError(
                     sid,
                     "hook_without_fact",
-                    "hook không có fact_refs và câu đọc nguyên văn hook.text không có claim",
-                    "M2 cần gắn claim cho câu đầu (#83: hook nằm trong claim đã đối chiếu)",
+                    "hook không có fact_refs, câu đọc nguyên văn hook.text không có claim và "
+                    "cảnh hook không có claim nào để làm tiêu đề",
+                    "M2 cần gắn claim cho cảnh hook (chữ trên hình cần fact_refs)",
                 )
 
         self._pick_asset(spec, kind, vp.get("asset_id"))
@@ -474,6 +478,7 @@ class Mapper:
 
     def _hook(self, spec: SceneSpec, out: dict[str, Any], ts: TimedScene) -> None:
         hook = self.script["hook"]
+        title_text = hook["text"]
         if hook.get("fact_refs"):
             refs = self.facts.add_refs(hook["fact_refs"])
         else:
@@ -481,14 +486,22 @@ class Mapper:
             # claim đã đối chiếu, nên nguồn của hook là fact_refs của chính câu đó (đã kiểm ở
             # _classify). Không lấy ref của câu khác.
             seg_id = self._hook_segment(spec)
-            assert seg_id is not None
-            refs = spec.seg_refs[seg_id]
-            spec.warnings.append(
-                f"hook_refs_from_segment: hook không có fact_refs, dùng fact_refs của câu {seg_id}"
-            )
+            refs = spec.seg_refs[seg_id] if seg_id is not None else []
+            if refs:
+                spec.warnings.append(
+                    f"hook_refs_from_segment: hook không có fact_refs, dùng fact_refs của {seg_id}"
+                )
+            else:
+                # Hook câu hỏi/tình huống không mang claim: chỉ đọc thành tiếng. Chữ trên hình
+                # là claim đầu tiên của cảnh (đã có nguồn), không bịa nguồn cho câu hỏi.
+                title_text, refs = spec.claims[0]["text"], spec.claim_refs[0]
+                spec.warnings.append(
+                    "hook_title_from_claim: hook không mang claim, "
+                    "tiêu đề trên hình lấy từ claim đầu của cảnh"
+                )
         props: dict[str, Any] = {
             "brand": self._text(self.brand, [self.brand_ref], icon=self.cfg.brand_icon),
-            "title": self._text(hook["text"], refs),
+            "title": self._text(title_text, refs),
             "chips": [],
         }
         if spec.asset:

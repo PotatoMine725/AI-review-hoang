@@ -30,6 +30,10 @@ cd fe && pnpm install && pnpm dev     # http://localhost:3000
 
 Trong `.env` trên Windows, đường dẫn viết bằng `/` (ví dụ `D:/tmp/e2e-videos`). File `.env` và `.env.local` không bao giờ được commit.
 
+**Đăng nhập nhanh khi dev:** thêm `NEXT_PUBLIC_AUTH_BYPASS=1` vào `fe/.env.local` (xem `fe/.env.example`). FE tự đăng nhập tài khoản dev bằng Supabase local; chỉ chạy với Supabase `localhost` và không bao giờ ở production.
+
+**Chạy thử cả luồng từ UI** (`/creator/pipeline`): nhập URL sản phẩm → crawl → duyệt PKB → sinh kịch bản (Gemini) → duyệt kịch bản → chọn template/giọng → dựng video (16:9 và 9:16). Video job cần `WORKER_ASSETS_PATH` trong `.env` của worker (hoặc điền ô `assets_path` ở "Tùy chọn kỹ thuật"). Một `website_url` chỉ thuộc một tài khoản: URL đã được tài khoản khác tạo thì báo "website_url đã tồn tại".
+
 ## Lấy code mới từ team repo
 
 ```bash

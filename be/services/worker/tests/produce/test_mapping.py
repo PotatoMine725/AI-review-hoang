@@ -575,10 +575,27 @@ def test_hook_without_fact_refs_uses_its_own_segment_refs(tmp_path: Path) -> Non
     assert any(w.startswith("hook_refs_from_segment:") for w in by_id(specs)["s01"].warnings)
 
 
-def test_hook_without_fact_refs_and_no_matching_segment_is_rejected(tmp_path: Path) -> None:
+def test_hook_without_claim_takes_its_title_from_the_scene_claim(tmp_path: Path) -> None:
+    """Hook câu hỏi/tình huống không mang claim (hợp lệ theo contract M2): chỉ đọc thành tiếng,
+    tiêu đề trên hình là claim có nguồn của cảnh hook."""
     script, inp = load_run4()
     script["hook"].pop("fact_refs", None)
     script["hook"]["text"] = "Một câu hook không ai đọc."
+    m = mapper(tmp_path, script, inp)
+    specs = m.plan_scenes()
+    s01 = by_id(specs)["s01"]
+    assert s01.error is None and s01.claims
+    title = build(m, specs)["scenes"][0]["props"]["title"]
+    assert title["text"] == s01.claims[0]["text"] != script["hook"]["text"]
+    assert title["fact_refs"] == s01.claim_refs[0] != []
+    assert any(w.startswith("hook_title_from_claim:") for w in s01.warnings)
+
+
+def test_hook_without_fact_refs_nor_claim_is_rejected(tmp_path: Path) -> None:
+    script, inp = load_run4()
+    script["hook"].pop("fact_refs", None)
+    script["hook"]["text"] = "Một câu hook không ai đọc."
+    script["scenes"][0]["claims"] = []
     s01 = by_id(mapper(tmp_path, script, inp).plan_scenes())["s01"]
     assert s01.error is not None and "hook_without_fact" in str(s01.error)
 

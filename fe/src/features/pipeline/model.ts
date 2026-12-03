@@ -3,17 +3,19 @@ type Json = Record<string, unknown>;
 
 const isObject = (value: unknown): value is Json => !!value && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+/** Trường PKB có thể là chuỗi hoặc `{ value, origin, evidence, source_id }` (kèm nguồn). */
+const field = (value: unknown) => (isObject(value) ? text(value.value) : text(value));
 const objects = (value: unknown): Json[] => (Array.isArray(value) ? value.filter(isObject) : []);
 
 export function summarizePkb(data: unknown) {
   const root = isObject(data) ? data : {};
   const identity = isObject(root.identity) ? root.identity : {};
   return {
-    name: text(identity.name) || text(identity.brand_name),
-    tagline: text(identity.tagline),
-    description: text(identity.description),
-    usp: objects(root.usp).map(item => text(item.text)).filter(Boolean),
-    features: objects(root.features).map(item => text(item.name)).filter(Boolean),
+    name: field(identity.name) || field(identity.brand_name),
+    tagline: field(identity.tagline),
+    description: field(identity.description),
+    usp: objects(root.usp).map(item => field(item.text)).filter(Boolean),
+    features: objects(root.features).map(item => field(item.name)).filter(Boolean),
   };
 }
 
