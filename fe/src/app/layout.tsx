@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { WorkspaceShell } from "@/features/workspace/shell";
+import { SiteShell } from "@/features/workspace/site-shell";
+import { PreferencesProvider } from "@/features/preferences/provider";
 import { ErrorBoundary } from "@/features/workspace/error-boundary";
 import { AuthProvider } from "@/features/auth/provider";
-import { PreferencesProvider } from "@/features/studio/preferences";
-import "./studio.css";
+import "./base.css";
 import "@/features/auth/auth.css";
 
 const geistSans = Geist({
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ErrorBoundary>
-          <PreferencesProvider><AuthProvider><WorkspaceShell>{children}</WorkspaceShell></AuthProvider></PreferencesProvider>
+          <PreferencesProvider><AuthProvider><SiteShell>{children}</SiteShell></AuthProvider></PreferencesProvider>
         </ErrorBoundary>
       </body>
     </html>

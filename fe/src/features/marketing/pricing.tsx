@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { ArrowUpRight, Plus } from "lucide-react";
-import { usePreferences } from "@/features/studio/preferences";
-import { initialStudio } from "@/features/studio/model";
+import { usePreferences } from "@/features/preferences/provider";
 import { PublicLayout } from "./public-layout";
+
+const PLANS = [{ id: "free", name: "Free", price: 0, tokens: 500 }, { id: "creator", name: "Creator", price: 299000, tokens: 5000 }, { id: "pro", name: "Pro", price: 799000, tokens: 15000 }];
 
 export function PricingCards() {
   const { t, number } = usePreferences();
-  return <div className="landing-price-grid">{initialStudio.plans.map(plan => <article className={`landing-price-card${plan.id === "creator" ? " is-featured" : ""}`} key={plan.id}>
+  return <div className="landing-price-grid">{PLANS.map(plan => <article className={`landing-price-card${plan.id === "creator" ? " is-featured" : ""}`} key={plan.id}>
     <div className="landing-price-heading"><h3>{plan.name}</h3>{plan.id === "creator" && <span>{t("Nổi bật", "Featured")}</span>}</div>
     <p className="landing-price-description">{plan.id === "free" ? t("Dành cho ý tưởng đầu tiên.", "For your first idea.") : plan.id === "creator" ? t("Cho nhịp sáng tạo mỗi ngày.", "For your everyday creative flow.") : t("Thêm không gian để khám phá.", "More room to explore.")}</p>
     <p className="landing-price-amount">{number(plan.price)}<span>VND</span></p>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { usePreferences } from "@/features/studio/preferences";
+import { usePreferences } from "@/features/preferences/provider";
 import { useAuth } from "./provider";
 import { loginDestination } from "./model";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -23,7 +23,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (account) router.replace(loginDestination(new URLSearchParams(window.location.search).get("next"), account.role));
+    if (account) router.replace(loginDestination(new URLSearchParams(window.location.search).get("next")));
   }, [account, router]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {

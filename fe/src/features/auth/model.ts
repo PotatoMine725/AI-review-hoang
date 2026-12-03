@@ -14,16 +14,15 @@ export function validateRegistration(name: string, email: string, password: stri
 type AuthUser = { id: string; email?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> };
 
 // Role chỉ lấy từ app_metadata (chỉ service_role ghi được); user_metadata do chính người dùng sửa nên không tin.
-// BE hiện chỉ có owner, nên mọi tài khoản thật là creator; admin chỉ để mở các trang admin còn dùng dữ liệu mẫu.
+// BE hiện chỉ có owner nên FE không phân quyền theo role; `role` giữ lại cho tương thích.
 export function accountFromUser(user: AuthUser): Account {
   const email = user.email ?? "";
   const name = typeof user.user_metadata?.name === "string" && user.user_metadata.name.trim() ? user.user_metadata.name.trim() : email.split("@")[0];
   return { id: user.id, name, email, role: user.app_metadata?.role === "admin" ? "admin" : "creator" };
 }
 
-export function loginDestination(next: string | null, role: Account["role"]) {
-  if (next?.startsWith("/creator/") || (role === "admin" && next?.startsWith("/admin/"))) return next;
-  return role === "admin" ? "/admin/users" : "/creator/create";
+export function loginDestination(next: string | null) {
+  return next === "/app" || next?.startsWith("/app/") ? next : "/app";
 }
 
 export type AuthBypass = { email: string; password: string; name: string; role: Account["role"] };

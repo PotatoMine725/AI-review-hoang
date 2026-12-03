@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, Check, FileCheck2, Film, Link2, Pause, Play } from "lucide-react";
-import { usePreferences } from "@/features/studio/preferences";
+import { usePreferences } from "@/features/preferences/provider";
 import { PublicLayout } from "./public-layout";
 import { PricingCards } from "./pricing";
 

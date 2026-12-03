@@ -7,6 +7,13 @@ if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_AUTH_BYPASS
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Các trang mock cũ đã bỏ; giữ đường dẫn cũ dẫn về khu làm việc mới.
+  async redirects() {
+    return [
+      { source: "/creator/:path*", destination: "/app", permanent: false },
+      { source: "/admin/:path*", destination: "/app", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

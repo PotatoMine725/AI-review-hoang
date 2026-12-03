@@ -35,7 +35,7 @@ async function chooseSetting(page, name) {
     await page.locator('.showcase-copy h2').click();
     await page.getByRole('menu').waitFor({ state: 'hidden' });
     assert.deepEqual(await header.locator('.public-nav a').allTextContents(), ['Trang chủ', 'Sáng tạo', 'Bảng giá', 'Giới thiệu']);
-    assert.deepEqual(await header.locator('.public-nav a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/', '/creator/create', '/price', '/about']);
+    assert.deepEqual(await header.locator('.public-nav a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/', '/app', '/price', '/about']);
     await header.getByRole('link', { name: 'Bảng giá', exact: true }).click();
     await page.waitForURL('**/price');
     await page.getByRole('heading', { name: /Một không gian/ }).waitFor();
@@ -100,7 +100,7 @@ async function chooseSetting(page, name) {
     await page.getByRole('button', { name: 'Ẩn mật khẩu', exact: true }).click();
     assert.equal(await page.getByLabel('Mật khẩu', { exact: true }).getAttribute('type'), 'password');
     await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-    await page.waitForURL('**/creator/create');
+    await page.waitForURL('**/app');
     await page.goto(base);
 
     for (const width of [320, 390, 768, 1024, 1440]) {
@@ -126,7 +126,7 @@ async function chooseSetting(page, name) {
     await mobile.getByRole('button', { name: 'Open menu' }).click();
     await mobile.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('link', { name: 'Sign in', exact: true }).click();
     await mobile.getByRole('heading', { name: 'Welcome back' }).waitFor();
-    for (const route of ['/login?next=%2Fcreator%2Fcreate', '/signup', '/credits', '/price', '/about']) {
+    for (const route of ['/login?next=%2Fapp', '/signup', '/credits', '/price', '/about']) {
       await mobile.goto(base + route);
       await mobile.waitForFunction(() => document.documentElement.lang === 'en' && document.documentElement.classList.contains('dark'));
       if (route.startsWith('/login') || route === '/signup') {

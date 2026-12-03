@@ -1,0 +1,34 @@
+/* Nền chung cho trang public/auth: token --s-*, nút primary/secondary, hộp thoại, nhóm nút chọn. Giao diện sản phẩm (/app) dùng Tailwind + token shadcn. */
+.studio-app,.studio-dialog { --s-bg:#f7f7f9; --s-panel:#fff; --s-fg:#22232b; --s-muted:#747580; --s-line:#e1e1e7; --s-soft:#f0f0f4; --s-accent:#5759d6; --s-positive:#287353; font-family:var(--font-geist-sans),Arial,sans-serif; font-size:15px; line-height:1.6; color:var(--s-fg); }
+.dark .studio-app,.dark .studio-dialog { --s-bg:#121215; --s-panel:#1a1a1f; --s-fg:#f0f0f3; --s-muted:#9c9ca9; --s-line:#303038; --s-soft:#222228; --s-accent:#a6a6ff; --s-positive:#88c7a7; }
+.studio-app,.studio-dialog { color-scheme:light; }
+.dark .studio-app,.dark .studio-dialog { color-scheme:dark; }
+.studio-app { min-height:100dvh; background:var(--s-bg); }
+.studio-app *, .studio-dialog * { box-sizing:border-box; }
+.studio-app :is(button,input,textarea,select),.studio-dialog :is(button,input,textarea,select) { font:inherit; }
+.studio-app button,.studio-dialog button { cursor:pointer; }
+.studio-app button:disabled,.studio-dialog button:disabled { cursor:not-allowed; opacity:.42; }
+.studio-app :is(a,button,input,textarea,select):focus-visible,.studio-dialog :is(a,button,input,textarea,select):focus-visible { outline:2px solid var(--s-accent); outline-offset:3px; }
+.studio-app h2,.studio-dialog h2 { font-size:18px; font-weight:550; letter-spacing:-.45px; }
+.studio-app h3,.studio-dialog h3 { font-size:14px; font-weight:550; }
+.studio-app label,.studio-dialog label { display:block; font-size:13px; font-weight:500; }
+.studio-app :is(input,textarea,select),.studio-dialog :is(input,textarea,select) { width:100%; min-height:42px; border:1px solid var(--s-line); border-radius:4px; padding:10px 12px; background:var(--s-panel); color:var(--s-fg); font-size:14px; }
+.studio-app :is(option,optgroup),.studio-dialog :is(option,optgroup) { background:var(--s-panel); color:var(--s-fg); }
+.studio-app label :is(input,textarea,select),.studio-dialog label :is(input,textarea,select) { display:block; margin-top:7px; }
+.studio-app :is(input,textarea)::placeholder,.studio-dialog :is(input,textarea)::placeholder { color:var(--s-muted); font-weight:400; }
+.studio-app textarea,.studio-dialog textarea { resize:vertical; line-height:1.7; }
+.primary-button,.secondary-button { display:inline-flex; align-items:center; justify-content:center; gap:14px; min-height:40px; padding:9px 16px; font-size:13px!important; font-weight:550; border:1px solid var(--s-line); border-radius:4px; white-space:nowrap; }
+.primary-button { background:#5759d6; border-color:#5759d6; color:#fff; }
+.primary-button:hover { background:#4647b7; border-color:#4647b7; }
+.secondary-button { background:var(--s-panel); color:var(--s-fg); }
+.secondary-button:hover { background:var(--s-soft); }
+.text-button { font-size:12px!important; color:var(--s-muted); padding:5px 0; }
+.text-button:hover { color:var(--s-accent); }
+.studio-error { margin:12px 0; font-size:13px; color:#bc4339; overflow-wrap:anywhere; }
+.dark .studio-error { color:#f3a39b; }
+.studio-dialog { margin:auto; width:min(640px,calc(100vw - 32px)); max-height:90dvh; overflow:auto; padding:28px; background:var(--s-panel); border:1px solid var(--s-line); border-radius:6px; }
+.studio-dialog::backdrop { background:rgb(10 10 18 / .45); }
+.segmented { display:flex; padding:3px; border:1px solid var(--s-line); border-radius:4px; background:var(--s-soft); flex:none; }
+.segmented button { padding:8px 12px; font-size:12px!important; border-radius:2px; color:var(--s-muted); }
+.segmented button[aria-pressed=true] { background:var(--s-panel); color:var(--s-fg); }
+.segmented button { display:flex; align-items:center; justify-content:center; gap:6px; }
