@@ -36,6 +36,18 @@ export function summarizeScript(content: unknown) {
   };
 }
 
+/** Gợi ý chỉnh sửa nhanh ở bước Kịch bản (bấm để điền vào ô yêu cầu). */
+export const REVISE_SUGGESTIONS = ["Làm câu mở đầu mạnh hơn", "Bỏ từ tiếng Anh không cần thiết", "Nói ngắn gọn, dễ hiểu hơn", "Giọng thân thiện, gần gũi hơn", "Nhấn mạnh lợi ích chính"];
+export const MAX_INSTRUCTION = 1000;
+
+/** Yêu cầu đã dùng để tạo một bản kịch bản (worker lưu ở `report.revise`); bản viết mới thì null. */
+export function reviseInfo(report: unknown): { instruction: string; from: number | null } | null {
+  const revise = isObject(report) && isObject(report.revise) ? report.revise : null;
+  const instruction = revise ? text(revise.instruction) : "";
+  if (!revise || !instruction) return null;
+  return { instruction, from: typeof revise.from_revision === "number" ? revise.from_revision : null };
+}
+
 export const ACTIVE_JOB = ["queued", "running"];
 export const isActiveJob = (job: { status: string }) => ACTIVE_JOB.includes(job.status);
 

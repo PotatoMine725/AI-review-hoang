@@ -16,6 +16,7 @@ export type ScriptGenerateRequest = {
   knowledge_version: number; idempotency_key: string; parent_revision?: number;
   permitted_assets?: Record<string, unknown>[]; content_context?: Record<string, unknown>; qa_feedback?: QaFeedback[];
 };
+export type ScriptReviseRequest = { instruction: string; idempotency_key: string };
 export type VideoRequest = {
   pkb_version: number; script_revision: number; idempotency_key: string;
   render_profile?: string; options?: Record<string, unknown>;
@@ -38,7 +39,7 @@ export type WorkerConfig = {
 };
 type RequestOptions = { body?: unknown; timeoutMs?: number; signal?: AbortSignal };
 
-// `scripts/generate` chạy đồng bộ qua LLM, có thể mất vài phút.
+// `scripts/generate` và `scripts/{n}/revise` chạy đồng bộ qua LLM, có thể mất vài phút.
 export const GENERATE_TIMEOUT_MS = 10 * 60_000;
 
 function detailOf(payload: unknown, status: number): string {
@@ -85,6 +86,9 @@ export function createWorkerClient(config: WorkerConfig) {
       request<{ status: string }>("POST", `${base(productId)}/pkb/${version}/review`, { body }),
     generateScript: (productId: string, body: ScriptGenerateRequest, signal?: AbortSignal) =>
       request<{ revision: number }>("POST", `${base(productId)}/scripts/generate`, { body, timeoutMs: GENERATE_TIMEOUT_MS, signal }),
+    /** Sửa một revision theo yêu cầu tự do; tạo revision draft mới (đồng bộ qua LLM, có thể vài phút). */
+    reviseScript: (productId: string, revision: number, body: ScriptReviseRequest, signal?: AbortSignal) =>
+      request<{ revision: number }>("POST", `${base(productId)}/scripts/${revision}/revise`, { body, timeoutMs: GENERATE_TIMEOUT_MS, signal }),
     reviewScript: (productId: string, revision: number, body: { decision: ReviewDecision; note?: string }) =>
       request<{ status: string }>("POST", `${base(productId)}/scripts/${revision}/review`, { body }),
     getRenderCatalog: (signal?: AbortSignal) => request<RenderCatalog>("GET", "/render/catalog", { signal }),
