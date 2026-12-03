@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
-import { usePreferences } from "@/features/studio/preferences";
+import { usePreferences } from "@/features/preferences/provider";
 import { LandingFooter, LandingSettings } from "./landing-chrome";
 import "./public.css";
 
@@ -27,7 +27,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <Link className="public-brand" href="/" onClick={() => setMenuOpen(false)} aria-label={t("Reviewlab — Trang chủ", "Reviewlab — Home")}>reviewlab<span>.</span></Link>
         <nav className="public-nav" aria-label={t("Điều hướng chính", "Main navigation")}>
           <Link href="/" aria-current={pathname === "/" ? "page" : undefined}>{t("Trang chủ", "Home")}</Link>
-          <Link href="/creator/create">{t("Sáng tạo", "Create")}</Link>
+          <Link href="/app">{t("Sáng tạo", "Create")}</Link>
           <Link href="/price" aria-current={pathname === "/price" ? "page" : undefined}>{t("Bảng giá", "Price")}</Link>
           <Link href="/about" aria-current={pathname === "/about" ? "page" : undefined}>{t("Giới thiệu", "About")}</Link>
         </nav>
@@ -40,7 +40,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       </div>
       {menuOpen && <nav id="public-mobile-menu" className="public-mobile-menu public-container" aria-label={t("Điều hướng di động", "Mobile navigation")} onClick={() => setMenuOpen(false)}>
         <Link href="/" aria-current={pathname === "/" ? "page" : undefined}>{t("Trang chủ", "Home")}</Link>
-        <Link href="/creator/create">{t("Sáng tạo", "Create")}</Link>
+        <Link href="/app">{t("Sáng tạo", "Create")}</Link>
         <Link href="/price" aria-current={pathname === "/price" ? "page" : undefined}>{t("Bảng giá", "Price")}</Link>
         <Link href="/about" aria-current={pathname === "/about" ? "page" : undefined}>{t("Giới thiệu", "About")}</Link>
         <Link href="/login">{t("Đăng nhập", "Sign in")}</Link>

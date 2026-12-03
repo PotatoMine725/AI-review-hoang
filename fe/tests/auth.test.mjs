@@ -19,12 +19,13 @@ test('account comes from the Supabase user; role is trusted only from app_metada
   assert.equal(accountFromUser({ ...base, app_metadata: { role: 'admin' } }).role, 'admin');
 });
 
-test('login return paths remain internal and role-aware', () => {
-  assert.equal(loginDestination('/creator/project/saved', 'creator'), '/creator/project/saved');
-  assert.equal(loginDestination('/admin/pkb', 'creator'), '/creator/create');
-  assert.equal(loginDestination('/admin/pkb', 'admin'), '/admin/pkb');
-  assert.equal(loginDestination('https://evil.example', 'creator'), '/creator/create');
-  assert.equal(loginDestination(null, 'admin'), '/admin/users');
+test('login return paths stay inside /app', () => {
+  assert.equal(loginDestination('/app/projects/abc'), '/app/projects/abc');
+  assert.equal(loginDestination('/app'), '/app');
+  assert.equal(loginDestination('/apple'), '/app');
+  assert.equal(loginDestination('https://evil.example'), '/app');
+  assert.equal(loginDestination('//evil.example'), '/app');
+  assert.equal(loginDestination(null), '/app');
 });
 
 test('auth bypass is off unless flagged, non-production and pointed at a local Supabase', () => {

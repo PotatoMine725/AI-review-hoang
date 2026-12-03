@@ -84,3 +84,47 @@ export const voiceLabel = (voice: { id: string; gender: string; region: string; 
 
 export const jobLabels: Record<string, string> = { queued: "Đang chờ", running: "Đang chạy", completed: "Hoàn tất", failed: "Lỗi" };
 export const reviewLabels: Record<string, string> = { draft: "Bản nháp", in_review: "Chờ duyệt", approved: "Đã duyệt", rejected: "Bị từ chối" };
+
+/** Bốn bước của một dự án; bước hiện tại suy ra từ dữ liệu (không lưu state riêng) nên tải lại trang vẫn đúng. */
+export const STEP_LABELS = ["Sản phẩm", "Kịch bản", "Phong cách", "Video"] as const;
+export type StepIndex = 0 | 1 | 2 | 3;
+
+export type ProjectSnapshot = {
+  crawl?: { status: string } | null;      // job crawl mới nhất
+  pkbStatus?: string | null;               // PKB mới nhất
+  scriptStatus?: string | null;            // kịch bản mới nhất
+  videos: { status: string }[];            // mọi job video của sản phẩm
+};
+export type ProjectStatus = { step: StepIndex; label: string; tone: "progress" | "action" | "done" | "error" };
+
+/** PKB mới nhất phải được xác nhận, rồi tới kịch bản mới nhất, rồi mới dựng video. */
+export function projectStatus(snapshot: ProjectSnapshot): ProjectStatus {
+  const { crawl, pkbStatus, scriptStatus, videos } = snapshot;
+  if (pkbStatus !== "approved") {
+    if (crawl && isActiveJob(crawl)) return { step: 0, label: "Đang phân tích sản phẩm", tone: "progress" };
+    if (!pkbStatus) return crawl?.status === "failed" ? { step: 0, label: "Phân tích lỗi", tone: "error" } : { step: 0, label: "Chưa phân tích", tone: "action" };
+    return { step: 0, label: pkbStatus === "rejected" ? "Cần phân tích lại" : "Chờ xác nhận thông tin", tone: "action" };
+  }
+  if (scriptStatus !== "approved") return { step: 1, label: scriptStatus ? (scriptStatus === "rejected" ? "Cần viết lại kịch bản" : "Chờ xác nhận kịch bản") : "Cần tạo kịch bản", tone: "action" };
+  if (videos.some(isActiveJob)) return { step: 3, label: "Đang dựng video", tone: "progress" };
+  if (videos.some(video => video.status === "completed")) return { step: 3, label: "Đã có video", tone: "done" };
+  if (videos.length) return { step: 3, label: "Dựng video lỗi", tone: "error" };
+  return { step: 2, label: "Chọn phong cách", tone: "action" };
+}
+
+export function hostOf(url: string): string {
+  try { return new URL(url).host.replace(/^www\./, ""); } catch { return url; }
+}
+
+/** Tên hiển thị của dự án: tên trong PKB, rồi tên sản phẩm, rồi tên miền. */
+export const projectTitle = (product: { name: string | null; website_url: string }, pkbName?: string) => pkbName || product.name || hostOf(product.website_url);
+
+export type VideoSettings = { mode: "preview" | "final"; ratios: string[] };
+export const RATIO_OPTIONS = [{ id: "9:16", label: "Dọc 9:16", hint: "TikTok, Reels, Shorts" }, { id: "16:9", label: "Ngang 16:9", hint: "YouTube, website" }];
+
+/** Template đã chọn, đọc ngược từ `render_profile` (xem renderProfile); chỉ nhận template có ảnh mẫu. */
+export function templateOfProfile(profile: string | null | undefined): string | null {
+  if (!profile) return null;
+  const parts = `-${profile}-`;
+  return [...TEMPLATE_PREVIEWS].find(id => parts.includes(`-${id}-`)) ?? null;
+}

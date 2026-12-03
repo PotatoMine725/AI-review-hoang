@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderProfile, slug, summarizePkb, summarizeScript, parseAssets, videoOptions, isActiveJob, voiceLabel, voiceSampleUrl } from '../src/features/pipeline/model.ts';
+import { renderProfile, slug, summarizePkb, summarizeScript, parseAssets, videoOptions, isActiveJob, voiceLabel, voiceSampleUrl, projectStatus, projectTitle, hostOf, templateOfProfile } from '../src/features/pipeline/model.ts';
 
 test('summarizePkb reads PKB v0.3 fields and tolerates missing ones', () => {
   const summary = summarizePkb({ identity: { name: 'PDFCraft', tagline: 'Công cụ PDF', description: 'd' }, usp: [{ text: 'Chạy trên trình duyệt' }, { nope: 1 }], features: [{ name: 'Gộp PDF' }] });
@@ -58,4 +58,36 @@ test('renderProfile keeps old shape and adds template + voice slug', () => {
 test('voiceSampleUrl maps voice id to ASCII static clip', () => {
   assert.equal(voiceSampleUrl('Hải Đăng'), '/voices/hai-dang.mp3');
   assert.equal(voiceSampleUrl('Adam bựa'), '/voices/adam-bua.mp3');
+});
+
+test('projectStatus derives the current step from data, not from local state', () => {
+  const done = { status: 'completed' }, run = { status: 'running' }, bad = { status: 'failed' };
+  assert.deepEqual(projectStatus({ videos: [] }), { step: 0, label: 'Chưa phân tích', tone: 'action' });
+  assert.equal(projectStatus({ crawl: run, videos: [] }).tone, 'progress');
+  assert.equal(projectStatus({ crawl: bad, videos: [] }).tone, 'error');
+  assert.equal(projectStatus({ crawl: done, pkbStatus: 'draft', videos: [] }).label, 'Chờ xác nhận thông tin');
+  // crawl lại khi đã có PKB: vẫn là bước 1 và đang chạy
+  assert.equal(projectStatus({ crawl: run, pkbStatus: 'approved', scriptStatus: 'approved', videos: [done] }).step, 3);
+  assert.equal(projectStatus({ crawl: run, pkbStatus: 'draft', videos: [] }).step, 0);
+  assert.deepEqual(projectStatus({ pkbStatus: 'approved', videos: [] }), { step: 1, label: 'Cần tạo kịch bản', tone: 'action' });
+  assert.equal(projectStatus({ pkbStatus: 'approved', scriptStatus: 'in_review', videos: [] }).label, 'Chờ xác nhận kịch bản');
+  assert.equal(projectStatus({ pkbStatus: 'approved', scriptStatus: 'approved', videos: [] }).step, 2);
+  assert.equal(projectStatus({ pkbStatus: 'approved', scriptStatus: 'approved', videos: [run] }).tone, 'progress');
+  assert.deepEqual(projectStatus({ pkbStatus: 'approved', scriptStatus: 'approved', videos: [bad, done] }), { step: 3, label: 'Đã có video', tone: 'done' });
+  assert.equal(projectStatus({ pkbStatus: 'approved', scriptStatus: 'approved', videos: [bad] }).tone, 'error');
+});
+
+test('project title falls back from PKB name to product name to host', () => {
+  assert.equal(projectTitle({ name: 'Tên', website_url: 'https://www.a.com/x' }, 'PDFCraft'), 'PDFCraft');
+  assert.equal(projectTitle({ name: 'Tên', website_url: 'https://www.a.com/x' }), 'Tên');
+  assert.equal(projectTitle({ name: null, website_url: 'https://www.a.com/x' }), 'a.com');
+  assert.equal(hostOf('không phải url'), 'không phải url');
+});
+
+test('templateOfProfile recovers the template id from render_profile', () => {
+  const profile = renderProfile('preview', ['9:16'], { template: 'nhip-nhanh', voice: 'Hải Đăng' });
+  assert.equal(templateOfProfile(profile), 'nhip-nhanh');
+  assert.equal(templateOfProfile(renderProfile('final', ['16:9', '9:16'], { template: 'neon' })), 'neon');
+  assert.equal(templateOfProfile(renderProfile('preview', ['9:16'])), null);
+  assert.equal(templateOfProfile(null), null);
 });

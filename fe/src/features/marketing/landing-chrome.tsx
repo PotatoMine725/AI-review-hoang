@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 import { ArrowUpRight, Check } from "lucide-react";
-import { usePreferences } from "@/features/studio/preferences";
+import { usePreferences } from "@/features/preferences/provider";
 
 export function LandingSettings() {
   const { t, language, theme, setLanguage, setTheme } = usePreferences();
@@ -45,7 +45,7 @@ export function LandingFooter() {
         <nav aria-label={t("Liên kết sản phẩm", "Product links")}>
           <h2>{t("Khám phá", "Explore")}</h2>
           <Link href="/">{t("Trang chủ", "Home")}</Link>
-          <Link href="/creator/create">{t("Sáng tạo", "Create")}</Link>
+          <Link href="/app">{t("Sáng tạo", "Create")}</Link>
           <Link href="/price">{t("Bảng giá", "Price")}</Link>
           <Link href="/about">{t("Giới thiệu", "About")}</Link>
         </nav>

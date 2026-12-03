@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Code2 } from "lucide-react";
-import { usePreferences } from "@/features/studio/preferences";
+import { usePreferences } from "@/features/preferences/provider";
 import { PublicLayout } from "./public-layout";
 
 export function CreditsPage() {

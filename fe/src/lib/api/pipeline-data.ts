@@ -28,8 +28,29 @@ export async function listPkbVersions(productId: string): Promise<PkbRow[]> {
 export async function listScripts(productId: string): Promise<ScriptRow[]> {
   return unwrap(await client().from("script_revisions").select("*").eq("product_id", productId).order("revision", { ascending: false }));
 }
+const JOB_COLUMNS = "id,product_id,job_type,status,error,attempts,pkb_version,script_revision,render_profile,n8n_execution_id,result_manifest,cost_usd,cost_breakdown,created_at,finished_at";
 export async function listJobs(productId: string): Promise<Job[]> {
-  return unwrap(await client().from("generation_jobs").select("id,product_id,job_type,status,error,attempts,pkb_version,script_revision,render_profile,n8n_execution_id,result_manifest,cost_usd,cost_breakdown,created_at,finished_at").eq("product_id", productId).order("created_at", { ascending: false }));
+  return unwrap(await client().from("generation_jobs").select(JOB_COLUMNS).eq("product_id", productId).order("created_at", { ascending: false }));
+}
+export async function getProduct(productId: string): Promise<ProductRow | null> {
+  return unwrap<ProductRow | null>(await client().from("products").select("id,website_url,name,status,current_knowledge_version,created_at").eq("id", productId).maybeSingle());
+}
+
+/** Dữ liệu tối thiểu của mọi dự án để vẽ danh sách và trạng thái (4 truy vấn, RLS lọc theo chủ sở hữu). */
+export type Overview = {
+  products: ProductRow[]; jobs: Job[];
+  pkbs: { product_id: string; version: number; status: ReviewStatus; data: Record<string, unknown> }[];
+  scripts: { product_id: string; revision: number; status: ReviewStatus }[];
+};
+export async function loadOverview(): Promise<Overview> {
+  const supabase = client();
+  const [products, jobs, pkbs, scripts] = await Promise.all([
+    listProducts(),
+    supabase.from("generation_jobs").select(JOB_COLUMNS).order("created_at", { ascending: false }).then(unwrap<Job[]>),
+    supabase.from("product_knowledge").select("product_id,version,status,data").order("version", { ascending: false }).then(unwrap<Overview["pkbs"]>),
+    supabase.from("script_revisions").select("product_id,revision,status").order("revision", { ascending: false }).then(unwrap<Overview["scripts"]>),
+  ]);
+  return { products, jobs, pkbs, scripts };
 }
 
 /** `POST /products` của worker cần hồ sơ merchant của tài khoản. */
