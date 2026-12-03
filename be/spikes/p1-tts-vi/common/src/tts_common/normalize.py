@@ -7,6 +7,7 @@ Thứ tự xử lý (quan trọng, xem từng bước):
   4. số + đơn vị / tiền / % (một lượt regex)
   5. viết tắt toàn chữ hoa còn lại -> đọc từng chữ cái
   6. dọn ký hiệu (`&` -> "en", mọi provider), khoảng trắng
+  7. (tuỳ chọn `clause_breaks`) thêm phẩy trước từ nối ở câu dài để model nghỉ đúng chỗ (`add_clause_breaks`)
 
 Bảng phát âm tách theo provider (xem `pronunciations.py`); dùng `normalizer_for("vieneu")` thay vì mặc định.
 
@@ -76,6 +77,12 @@ _TIME_RE = re.compile(r"(?<![\w.,])(\d{1,2})(?:[hH]|:)(\d{2})?(?![\w])")
 _FRACTION_RE = re.compile(r"(?<![\w/.-])(\d{1,2})/(\d{1,2})(?![\w/-]|[.,]\d)")
 _RANGE_RE = re.compile(r"(?<=\d)\s?[-–]\s?(?=\d)")
 _ACRONYM_RE = re.compile(r"(?<![\w.])[A-Z]{2,4}(?!\w|\.\w)")
+# Từ tiếng Anh viết HOA trong quảng cáo ("FREE", "SALE") không phải viết tắt: đọc như từ thường,
+# không đánh vần từng chữ ("ép a i i"). Viết tắt thật (SEO, CEO, API, PDF) vẫn đánh vần.
+_CAPS_WORDS = frozenset({
+    "FREE", "SALE", "HOT", "NEW", "PRO", "MAX", "TOP", "BEST", "DEAL", "PLUS", "FAST", "EASY", "WOW",
+    "FUN", "COOL", "GOLD", "SOFT", "LOVE", "HOME", "WORK", "TEAM", "LIVE", "SHOP", "BOX", "APP", "WEB",
+})  # fmt: skip
 
 
 def _spoken_number(token: str) -> str:
@@ -152,7 +159,54 @@ def _num_unit(m: re.Match[str]) -> str:
 
 
 def _acronym(m: re.Match[str]) -> str:
+    if m.group(0) in _CAPS_WORDS:
+        return m.group(0).lower()
     return " ".join(LETTER_NAMES[c] for c in m.group(0))
+
+
+# Từ nối mở đầu vế câu: thêm dấu phẩy TRƯỚC chúng ở câu dài chưa có dấu ngắt. Chỉ chọn từ nối chắc chắn
+# nằm giữa hai vế ("và", "mà", "khi", "còn", "giúp" bị loại vì hay nối cụm từ, thêm phẩy nghe sai).
+_CLAUSE_TOKENS: tuple[tuple[str, ...], ...] = (
+    ("nhưng",), ("nên",), ("vì",), ("bởi", "vì"), ("nếu",), ("trong", "khi"), ("đồng", "thời"), ("để",),
+)  # fmt: skip
+# "dùng để", "đủ để", "cần để"... là cụm động từ, không được tách bằng dấu phẩy
+_NO_BREAK_BEFORE_DE = frozenset(
+    {"dùng", "đủ", "cần", "phải", "muốn", "sẵn", "nhằm", "có", "đã", "sẽ", "không", "chưa", "để"}
+)
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+")
+_BREAK_PUNCT_RE = re.compile(r"[,;:]|\s[-–—]\s")
+
+
+def _break_sentence(sentence: str, min_chars: int) -> str:
+    if len(sentence) < min_chars or _BREAK_PUNCT_RE.search(sentence):
+        return sentence
+    words = sentence.split(" ")
+    lowered = [w.lower() for w in words]
+    best: tuple[float, int] | None = None
+    for i in range(4, len(words) - 3):  # vế trái >= 4 từ, vế phải >= 4 từ (kể cả từ nối)
+        for token in _CLAUSE_TOKENS:
+            if tuple(lowered[i : i + len(token)]) != token:
+                continue
+            if token == ("để",) and lowered[i - 1] in _NO_BREAK_BEFORE_DE:
+                continue
+            score = abs(i - len(words) / 2)
+            if best is None or score < best[0]:
+                best = (score, i)
+    if best is None:
+        return sentence
+    i = best[1]
+    words[i - 1] += ","
+    return " ".join(words)
+
+
+def add_clause_breaks(text: str, *, min_chars: int = 55) -> str:
+    """Thêm dấu phẩy trước từ nối ở câu dài (>= `min_chars`) chưa có dấu ngắt.
+
+    VieNeu không có SSML/tốc độ; chỗ nghỉ chỉ đến từ dấu câu. Câu dài không phẩy thì hoặc bị SDK cắt giữa
+    câu (xem `tts_max_chars`), hoặc đọc một hơi. Dấu phẩy cho model tự nghỉ ~0,3–0,45 s đúng ranh giới vế câu.
+    Chỉ ảnh hưởng lời ĐỌC; phụ đề dùng chữ gốc.
+    """
+    return " ".join(_break_sentence(part, min_chars) for part in _SENTENCE_SPLIT_RE.split(text))
 
 
 def normalize_vi(
@@ -160,6 +214,7 @@ def normalize_vi(
     pronunciations: Mapping[str, str] | None = DEFAULT_PRONUNCIATIONS,
     *,
     spell_acronyms: bool = True,
+    clause_breaks: bool = False,
 ) -> str:
     """Chuẩn hoá `text` để TTS đọc đúng số, tiền, %, đơn vị, tên tiếng Anh.
 
@@ -182,7 +237,8 @@ def normalize_vi(
         text = _ACRONYM_RE.sub(_acronym, text)
     text = text.replace("&", " en ")  # QA 21/10: "Lock&Lock" -> "Lock en Lock" 5/5; "và" bị 3/5
     text = re.sub(r"[*_#`~]+", "", text)  # ký hiệu markdown
-    return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
+    return add_clause_breaks(text) if clause_breaks else text
 
 
 def normalizer_for(provider: str) -> Callable[[str], str]:

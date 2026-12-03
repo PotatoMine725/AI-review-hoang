@@ -15,7 +15,7 @@ import pytest
 from worker.m2.validate import CONTRACT_DIR
 
 BLOB_SHA_5378A70 = {
-    "p1-ac-03-script-vi.prompt.md": "0a722b9244a7b318f7cd2eb67160e1024f730665",
+    "p1-ac-03-script-vi.prompt.md": "e11fc85c6c22bbf900722fe87609e13ae3953145",
     "p1-ac-03-script-vi-repair.prompt.md": "e517ca90ae340ff2b407194c56706421a3fe6066",
     "p1-ac-03-script-vi.v1.schema.json": "955dd69ba37d5df34f416e03dc23845e0b3cd269",
     "p1-ac-03-input.v1.schema.json": "0b567b22c53f3ab016ec2cc6b5d64414b7c573b9",

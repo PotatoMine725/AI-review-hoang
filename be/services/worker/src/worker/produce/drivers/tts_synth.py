@@ -64,7 +64,7 @@ def main() -> None:
             {
                 "segment_id": s["segment_id"],
                 "text": s["text"],
-                "spoken": normalize_vi(s["text"], pron),
+                "spoken": normalize_vi(s["text"], pron, clause_breaks=True),
             }
             for s in req["segments"]
         ]

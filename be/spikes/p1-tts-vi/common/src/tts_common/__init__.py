@@ -1,5 +1,5 @@
 from .fake import FakeTTS, estimate_duration_s
-from .normalize import normalize_vi, normalizer_for
+from .normalize import add_clause_breaks, normalize_vi, normalizer_for
 from .pronunciations import (
     DEFAULT_PRONUNCIATIONS,
     PRONUNCIATIONS_BY_PROVIDER,
@@ -10,6 +10,7 @@ from .provider import Timing, TTSCost, TTSProvider, TTSResult
 from .script import ScriptAudio, SentenceAudio, split_sentences, synthesize_script
 
 __all__ = [
+    "add_clause_breaks",
     "DEFAULT_PRONUNCIATIONS",
     "PRONUNCIATIONS_BY_PROVIDER",
     "FakeTTS",

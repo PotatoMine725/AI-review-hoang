@@ -51,8 +51,12 @@ class ProduceConfig(BaseModel):
     scratch_dir: Path = Path(tempfile.gettempdir()) / "ai-review-produce"
 
     voice: str = "Hải Đăng"  # đổi bằng PRODUCE_VOICE; sau này cho người dùng chọn
-    # VieNeu `max_chars`: 60 = mỗi câu sinh riêng, ngữ điệu "reset" theo câu. 0 = mặc định của SDK.
-    tts_max_chars: int = Field(default=60, ge=0)
+    # VieNeu `max_chars`: độ dài tối đa của một lần sinh. Mỗi segment là MỘT câu (thường 55–80
+    # ký tự) nên phải đủ lớn để cả câu nằm trong một lần sinh. 60 từng cắt giữa câu
+    # ("...gói Individual Free." | "để bắt đầu...") kèm dấu chấm giả và nghỉ 0,5 s. Chỗ nghỉ
+    # trong câu do dấu phẩy quyết định (`add_clause_breaks` trong spike TTS). 0 = mặc định của
+    # SDK (256). Đổi giá trị là đổi khoá cache TTS.
+    tts_max_chars: int = Field(default=160, ge=0)
     tts_device: str = "cpu"  # cpu = ONNX; cuda = PyTorch; auto = cuda nếu torch thấy GPU
     tts_backend: str = "auto"
     # Mốc từng từ cho phụ đề: "whisper-1" (cần OPENAI_API_KEY), "local:small" (faster-whisper,
