@@ -126,7 +126,7 @@ function ScriptVersion({ row, current }: { row: ScriptRow; current: boolean }) {
   const summary = summarizeScript(row.content);
   const asked = reviseInfo(row.report);
   return <li><details className="rounded-lg border border-border px-3 py-2">
-    <summary className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">Bản {row.revision}</span>{current && <StatusPill tone="progress">Đang dùng</StatusPill>}<span className="text-xs text-muted-foreground">{reviewLabels[row.status] ?? row.status}{summary.durationS !== null ? ` · khoảng ${Math.round(summary.durationS)} giây` : ""} · {dateTime(row.created_at)}</span>
+    <summary className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">Bản {row.revision}</span>{current && <StatusPill tone="done">Đang dùng</StatusPill>}<span className="text-xs text-muted-foreground">{reviewLabels[row.status] ?? row.status}{summary.durationS !== null ? ` · khoảng ${Math.round(summary.durationS)} giây` : ""} · {dateTime(row.created_at)}</span>
       <span className="basis-full text-xs text-muted-foreground">{asked ? <>Yêu cầu: <q>{asked.instruction}</q>{asked.from ? ` (sửa từ bản ${asked.from})` : ""}</> : row.parent_revision ? `Viết lại từ bản ${row.parent_revision}` : "Viết mới"}</span></summary>
     <div className="mt-2 grid gap-1.5 border-t border-border pt-2">{summary.hook && <p><span className="mr-2 text-xs font-medium uppercase tracking-wide text-primary">Mở đầu</span>{summary.hook}</p>}{summary.scenes.map((scene, index) => <p key={scene.id || index} className="text-muted-foreground"><span className="mr-2 text-xs font-medium uppercase tracking-wide">{scene.role}</span>{scene.narration}</p>)}</div>
   </details></li>;
