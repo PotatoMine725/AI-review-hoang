@@ -7,7 +7,8 @@ muốn đổi thì đề xuất ở #83, rồi chép lại bản mới và cập
 
 > **Ngoại lệ (24/11/2026, monorepo ai-review-hoang):** Hoang chốt fork tự do, không bám contract của Định.
 > `p1-ac-03-script-vi.prompt.md` đã sửa tại đây: thêm luật 13 (hook và nhịp kể), sửa mốc 40–45 s → 30–40 s
-> trong ghi chú tích hợp. Schema, input, ví dụ vẫn nguyên byte.
+> trong ghi chú tích hợp; 03/12/2026: thêm bullet "Tiếng Anh trong lời đọc" vào luật 13 (chỉ giữ tên sản phẩm/gói/nhãn UI,
+> từ thường dùng tiếng Việt vì VieNeu đọc từ Anh kém tự nhiên). Schema, input, ví dụ vẫn nguyên byte.
 
 | File ở đây | Đường dẫn ở commit e33827c |
 |---|---|
