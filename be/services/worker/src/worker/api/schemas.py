@@ -100,6 +100,13 @@ class ScriptGenerate(Strict):
     qa_feedback: list[QaFeedback] = Field(default=[], max_length=20)
 
 
+class ScriptRevise(Strict):
+    """Yêu cầu chỉnh sửa một revision đã có bằng văn bản tự do (vd. "làm hook mạnh hơn")."""
+
+    instruction: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+    idempotency_key: str = IdempotencyKey
+
+
 class RevisionCreated(BaseModel):
     revision: int
 

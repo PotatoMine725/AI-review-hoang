@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, ExternalLink, Film, PenLine, Play, RefreshCw, Sparkles, Square, Wand2 } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, Film, MessageSquarePlus, PenLine, Play, RefreshCw, Sparkles, Square, Wand2 } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { worker } from "@/lib/api/worker-client";
 import { WorkerApiError, type Job, type RenderCatalog } from "@/lib/api/worker";
-import { isActiveJob, jobLabels, newKey, parseAssets, RATIO_OPTIONS, renderProfile, summarizePkb, summarizeScript, TEMPLATE_PREVIEWS, videoOptions, voiceLabel, voiceSampleUrl, type StepIndex } from "@/features/pipeline/model";
+import { isActiveJob, jobLabels, MAX_INSTRUCTION, newKey, parseAssets, RATIO_OPTIONS, renderProfile, REVISE_SUGGESTIONS, reviewLabels, reviseInfo, summarizePkb, summarizeScript, TEMPLATE_PREVIEWS, videoOptions, voiceLabel, voiceSampleUrl, type StepIndex } from "@/features/pipeline/model";
 import { messageOf } from "./data";
+import type { ScriptRow } from "@/lib/api/pipeline-data";
 import type { ProjectState } from "./use-project";
 import { CHOICE_DEFAULT, CHOICE_KEY, TECH_DEFAULT, TECH_KEY, useStored } from "./use-stored";
 import { card, dateTime, ErrorNote, Spinner, StatusPill } from "./ui";
@@ -66,8 +68,16 @@ export function AnalyzeStep({ p }: Props) {
 
 /* ───────── Bước 2: kịch bản ───────── */
 export function ScriptStep({ p }: Props) {
-  const { product, pkb, script, busy, act } = p;
+  const { product, pkb, script, scripts, busy, act } = p;
   const [tech] = useStored(TECH_KEY, TECH_DEFAULT);
+  const [instruction, setInstruction] = useState("");
+  const revising = busy === "script-revise";
+  const revise = async () => {
+    if (!script || !instruction.trim()) return;
+    const ok = await act(1, "script-revise", () => worker.reviseScript(product.id, script.revision, { instruction: instruction.trim(), idempotency_key: newKey("revise") }),
+      cause => cause instanceof WorkerApiError && cause.status === 422 ? `AI chưa sửa được theo yêu cầu này mà vẫn đúng thông tin sản phẩm và dài 25–45 giây. Hãy thử yêu cầu khác hoặc nhẹ tay hơn. (${cause.detail.slice(0, 240)})` : undefined);
+    if (ok) setInstruction("");
+  };
   const generate = () => act(1, "script", async () => {
     if (!pkb) return;
     await worker.generateScript(product.id, { knowledge_version: pkb.version, idempotency_key: newKey("script"), parent_revision: script?.revision, ...(tech.assets.trim() ? { permitted_assets: parseAssets(tech.assets).map(asset => ({ ...asset, product_id: product.id })) } : {}) });
@@ -80,12 +90,22 @@ export function ScriptStep({ p }: Props) {
   const summary = summarizeScript(script.content);
   const approved = script.status === "approved";
   return <Panel title={summary.title || "Kịch bản"} hint={`${approved ? "Đã xác nhận" : "Bản nháp"} · bản ${script.revision}${summary.durationS !== null ? ` · khoảng ${Math.round(summary.durationS)} giây` : ""}`}>
-    {summary.hook && <blockquote className="rounded-lg border-l-4 border-primary bg-primary/5 px-4 py-3 text-sm"><p className="mb-0.5 text-xs font-medium uppercase tracking-wide text-primary">Câu mở đầu</p>{summary.hook}</blockquote>}
-    <ol className="grid gap-3">{summary.scenes.map((scene, index) => <li key={scene.id || index} className="flex gap-3">
-      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">{index + 1}</span>
-      <div className="min-w-0 pb-1"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{scene.role}</p><p className="text-sm leading-relaxed">{scene.narration}</p></div>
-    </li>)}</ol>
-    {summary.cta && <p className="rounded-lg bg-muted/60 px-4 py-3 text-sm"><span className="mr-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Lời kêu gọi</span>{summary.cta}</p>}
+    <div className={cn("grid gap-5 transition-opacity", revising && "opacity-50")}>
+      {summary.hook && <blockquote className="rounded-lg border-l-4 border-primary bg-primary/5 px-4 py-3 text-sm"><p className="mb-0.5 text-xs font-medium uppercase tracking-wide text-primary">Câu mở đầu</p>{summary.hook}</blockquote>}
+      <ol className="grid gap-3">{summary.scenes.map((scene, index) => <li key={scene.id || index} className="flex gap-3">
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">{index + 1}</span>
+        <div className="min-w-0 pb-1"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{scene.role}</p><p className="text-sm leading-relaxed">{scene.narration}</p></div>
+      </li>)}</ol>
+      {summary.cta && <p className="rounded-lg bg-muted/60 px-4 py-3 text-sm"><span className="mr-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Lời kêu gọi</span>{summary.cta}</p>}
+    </div>
+    {revising && <Working title="AI đang sửa kịch bản theo yêu cầu của bạn…">Việc này có thể mất vài phút. Hãy giữ trang này mở cho tới khi xong. Bản hiện tại vẫn được giữ lại.</Working>}
+    <form onSubmit={event => { event.preventDefault(); void revise(); }} className="grid gap-2 rounded-xl border border-border p-4">
+      <label htmlFor="revise" className="flex items-center gap-1.5 text-sm font-medium"><MessageSquarePlus aria-hidden="true" className="size-4 text-primary" />Muốn chỉnh gì?</label>
+      <p className="text-xs text-muted-foreground">Viết yêu cầu bằng lời, AI sẽ sửa kịch bản này thành một bản mới (bản cũ vẫn được giữ). Video luôn dài khoảng 25–45 giây.</p>
+      <Textarea id="revise" rows={2} maxLength={MAX_INSTRUCTION} value={instruction} disabled={!!busy} onChange={event => setInstruction(event.target.value)} placeholder="Ví dụ: làm câu mở đầu mạnh hơn, bỏ từ tiếng Anh, nói ngắn gọn hơn…" />
+      <div className="flex flex-wrap gap-1.5" aria-label="Gợi ý">{REVISE_SUGGESTIONS.map(item => <button key={item} type="button" disabled={!!busy} onClick={() => setInstruction(current => current.trim() ? `${current.trim().replace(/[.,;]$/, "")}; ${item.charAt(0).toLowerCase()}${item.slice(1)}` : item)} className="rounded-full border border-border bg-background px-2.5 py-0.5 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground disabled:opacity-60">{item}</button>)}</div>
+      <div className={actions}><Button type="submit" size="lg" className="h-10 px-4" disabled={!!busy || !instruction.trim()}>{revising ? <Spinner /> : <Wand2 />}Chỉnh sửa theo yêu cầu</Button><span className="text-xs text-muted-foreground">{instruction.length}/{MAX_INSTRUCTION}</span></div>
+    </form>
     {script.status === "rejected" && <ErrorNote>Kịch bản này đã bị từ chối{script.review_note ? `: ${script.review_note}` : ""}. Hãy viết lại.</ErrorNote>}
     <Notice p={p} step={1} />
     <div className={actions}>
@@ -93,9 +113,23 @@ export function ScriptStep({ p }: Props) {
         if (script.status === "draft") await worker.reviewScript(product.id, script.revision, { decision: "submit" });
         await worker.reviewScript(product.id, script.revision, { decision: "approve" });
       })}>{busy === "script-review" ? <Spinner /> : <Check />}Xác nhận và tiếp tục</Button>}
-      <Button variant="outline" size="lg" className="h-10 px-4" disabled={!!busy || pkb?.status !== "approved"} onClick={generate}><RefreshCw />Viết lại</Button>
+      <Button variant="outline" size="lg" className="h-10 px-4" disabled={!!busy || pkb?.status !== "approved"} onClick={generate}><RefreshCw />Viết lại từ đầu</Button>
     </div>
+    {scripts.length > 1 && <details className="group text-sm"><summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-muted-foreground hover:text-foreground"><ChevronDown className="size-4 transition group-open:rotate-180" />Các phiên bản kịch bản ({scripts.length})</summary>
+      <ol className="mt-3 grid gap-2">{scripts.map(row => <ScriptVersion key={row.revision} row={row} current={row.revision === script.revision} />)}</ol>
+    </details>}
   </Panel>;
+}
+
+/** Một phiên bản trong lịch sử: yêu cầu đã tạo ra nó, độ dài ước tính, và nội dung khi mở ra (chỉ xem). */
+function ScriptVersion({ row, current }: { row: ScriptRow; current: boolean }) {
+  const summary = summarizeScript(row.content);
+  const asked = reviseInfo(row.report);
+  return <li><details className="rounded-lg border border-border px-3 py-2">
+    <summary className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">Bản {row.revision}</span>{current && <StatusPill tone="done">Đang dùng</StatusPill>}<span className="text-xs text-muted-foreground">{reviewLabels[row.status] ?? row.status}{summary.durationS !== null ? ` · khoảng ${Math.round(summary.durationS)} giây` : ""} · {dateTime(row.created_at)}</span>
+      <span className="basis-full text-xs text-muted-foreground">{asked ? <>Yêu cầu: <q>{asked.instruction}</q>{asked.from ? ` (sửa từ bản ${asked.from})` : ""}</> : row.parent_revision ? `Viết lại từ bản ${row.parent_revision}` : "Viết mới"}</span></summary>
+    <div className="mt-2 grid gap-1.5 border-t border-border pt-2">{summary.hook && <p><span className="mr-2 text-xs font-medium uppercase tracking-wide text-primary">Mở đầu</span>{summary.hook}</p>}{summary.scenes.map((scene, index) => <p key={scene.id || index} className="text-muted-foreground"><span className="mr-2 text-xs font-medium uppercase tracking-wide">{scene.role}</span>{scene.narration}</p>)}</div>
+  </details></li>;
 }
 
 /* ───────── Bước 3: phong cách ───────── */

@@ -19,6 +19,13 @@ test('sends Bearer token and JSON body to the contract path', async () => {
   assert.equal(calls[0].init.body, '{"website_url":"https://x.com"}');
 });
 
+test('reviseScript posts the instruction to the revision path', async () => {
+  const { client, calls } = make(() => json(201, { revision: 4 }));
+  assert.deepEqual(await client.reviseScript('p1', 3, { instruction: 'Làm hook mạnh hơn', idempotency_key: 'k' }), { revision: 4 });
+  assert.equal(calls[0].url, 'http://w:8000/products/p1/scripts/3/revise');
+  assert.deepEqual(JSON.parse(calls[0].init.body), { instruction: 'Làm hook mạnh hơn', idempotency_key: 'k' });
+});
+
 test('maps FastAPI errors to WorkerApiError with detail', async () => {
   const { client } = make(() => json(422, { detail: 'PKB version 1 chưa được duyệt' }));
   await assert.rejects(client.generateScript('p1', { knowledge_version: 1, idempotency_key: 'k' }), e => e instanceof WorkerApiError && e.status === 422 && e.detail.includes('chưa được duyệt'));

@@ -20,7 +20,12 @@ from fastapi import Depends, Header
 
 from worker.api.db import Database, PostgrestDatabase
 from worker.api.errors import ApiError
-from worker.api.generator import GeminiScriptGenerator, ScriptGenerator
+from worker.api.generator import (
+    GeminiScriptGenerator,
+    GeminiScriptReviser,
+    ScriptGenerator,
+    ScriptReviser,
+)
 from worker.produce.config import ProduceConfig
 from worker.settings import MissingConfigError, Settings
 
@@ -49,6 +54,15 @@ def get_script_generator(
     if os.environ.get("LLM_PROVIDER", "gemini") != "fixture" and settings.missing("script"):
         return None
     return GeminiScriptGenerator()
+
+
+def get_script_reviser(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ScriptReviser | None:
+    """Bộ sửa script M2 theo yêu cầu người dùng. Cùng điều kiện cấu hình với bộ sinh."""
+    if os.environ.get("LLM_PROVIDER", "gemini") != "fixture" and settings.missing("script"):
+        return None
+    return GeminiScriptReviser()
 
 
 @dataclass(frozen=True)

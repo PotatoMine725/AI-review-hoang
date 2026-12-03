@@ -35,9 +35,9 @@ export function useProject(id: string) {
     return () => controller.abort();
   }, [activeJob, load]);
 
-  // Sinh kịch bản là một request dài (tới vài phút) và không có job để theo dõi, nên cảnh báo khi đóng tab.
+  // Sinh/sửa kịch bản là một request dài (tới vài phút) và không có job để theo dõi, nên cảnh báo khi đóng tab.
   useEffect(() => {
-    if (busy !== "script") return;
+    if (busy !== "script" && busy !== "script-revise") return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
@@ -58,6 +58,6 @@ export function useProject(id: string) {
   const videos = data.jobs.filter(job => job.job_type === "video");
   const status = projectStatus({ crawl, pkbStatus: pkb?.status, scriptStatus: script?.status, videos });
   const title = product ? projectTitle(product, pkb ? summarizePkb(pkb.data).name : "") : "";
-  return { product, pkb, script, crawl, videos, status, title, busy, notice, loadError, act, reload: load };
+  return { product, pkb, script, scripts: data.scripts, crawl, videos, status, title, busy, notice, loadError, act, reload: load };
 }
 export type ProjectState = ReturnType<typeof useProject>;

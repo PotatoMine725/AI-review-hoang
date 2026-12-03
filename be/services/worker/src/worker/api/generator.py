@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from worker.m1.llm import LLMErrorCode, make_llm
-from worker.m2.generate import M2ErrorCode, generate_script
+from worker.m2.generate import M2ErrorCode, ScriptResult, generate_script, revise_script
 
 
 @dataclass
@@ -48,6 +48,37 @@ class ScriptGenerator(Protocol):
         ...
 
 
+def _generated(res: ScriptResult) -> GeneratedScript:
+    """Kết quả M2 → `GeneratedScript`, hoặc raise `ScriptGenerationError` theo mã lỗi."""
+    if res.status == "completed" and res.data is not None:
+        return GeneratedScript(
+            content=res.data,
+            report={"warnings": res.warnings, "stages": res.stages},
+            cost_breakdown=res.cost_breakdown,
+        )
+    code = res.error_code or "unknown"
+    detail = "; ".join(res.errors[:5])
+    message = f"{code}: {res.error_message or ''}" + (f" ({detail})" if detail else "")
+    raise ScriptGenerationError(
+        message,
+        retryable=res.retryable,
+        invalid=code
+        in (
+            M2ErrorCode.INPUT_INVALID.value,
+            M2ErrorCode.LENGTH_OUT_OF_RANGE.value,
+            LLMErrorCode.INVALID_OUTPUT.value,
+        ),
+        cost_breakdown=res.cost_breakdown,
+    )
+
+
+def _llm() -> Any:
+    try:
+        return make_llm()
+    except ValueError as e:  # cấu hình LLM sai: không retry
+        raise ScriptGenerationError(f"cấu hình LLM không hợp lệ: {e}") from e
+
+
 class GeminiScriptGenerator:
     """Adapter mặc định: `generate_script` của M2 (sinh + tối đa 1 lượt sửa), provider theo
     `LLM_PROVIDER`. Lỗi validator/schema (`m2_input_invalid`, `llm_invalid_output`) là `invalid`
@@ -57,28 +88,22 @@ class GeminiScriptGenerator:
     async def __call__(
         self, m2_input: dict[str, Any], qa_feedback: list[dict[str, Any]] | None = None
     ) -> GeneratedScript:
-        try:
-            llm = make_llm()
-        except ValueError as e:  # cấu hình LLM sai: không retry
-            raise ScriptGenerationError(f"cấu hình LLM không hợp lệ: {e}") from e
-        res = await generate_script(m2_input, llm, qa_feedback=qa_feedback)
-        if res.status == "completed" and res.data is not None:
-            return GeneratedScript(
-                content=res.data,
-                report={"warnings": res.warnings, "stages": res.stages},
-                cost_breakdown=res.cost_breakdown,
-            )
-        code = res.error_code or "unknown"
-        detail = "; ".join(res.errors[:5])
-        message = f"{code}: {res.error_message or ''}" + (f" ({detail})" if detail else "")
-        raise ScriptGenerationError(
-            message,
-            retryable=res.retryable,
-            invalid=code
-            in (
-                M2ErrorCode.INPUT_INVALID.value,
-                M2ErrorCode.LENGTH_OUT_OF_RANGE.value,
-                LLMErrorCode.INVALID_OUTPUT.value,
-            ),
-            cost_breakdown=res.cost_breakdown,
-        )
+        return _generated(await generate_script(m2_input, _llm(), qa_feedback=qa_feedback))
+
+
+class ScriptReviser(Protocol):
+    async def __call__(
+        self, m2_input: dict[str, Any], current: dict[str, Any], instruction: str
+    ) -> GeneratedScript:
+        """Sửa `current` (script M2 hiện tại) theo `instruction` của người dùng. Lỗi thì raise
+        `ScriptGenerationError`, cùng quy ước với `ScriptGenerator`."""
+        ...
+
+
+class GeminiScriptReviser:
+    """Adapter mặc định: `revise_script` của M2."""
+
+    async def __call__(
+        self, m2_input: dict[str, Any], current: dict[str, Any], instruction: str
+    ) -> GeneratedScript:
+        return _generated(await revise_script(m2_input, _llm(), current, instruction))

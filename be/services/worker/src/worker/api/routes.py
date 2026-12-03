@@ -27,12 +27,13 @@ from worker.api.deps import (
     get_db,
     get_produce_config,
     get_script_generator,
+    get_script_reviser,
     get_settings,
     owner_or_service,
     require_service,
 )
 from worker.api.errors import ApiError, DatabaseError
-from worker.api.generator import ScriptGenerationError, ScriptGenerator
+from worker.api.generator import ScriptGenerationError, ScriptGenerator, ScriptReviser
 from worker.api.m2_input import (
     DefaultAssetsError,
     build_m2_input,
@@ -51,6 +52,7 @@ from worker.api.schemas import (
     RevisionCreated,
     ScriptCreate,
     ScriptGenerate,
+    ScriptRevise,
     VersionCreated,
     VideoRequest,
 )
@@ -354,6 +356,98 @@ async def generate_script(
         },
     )
     return {"revision": revision}
+
+
+@router.post(
+    "/products/{product_id}/scripts/{revision}/revise",
+    response_model=RevisionCreated,
+    status_code=201,
+)
+async def revise_script(
+    product_id: UUID,
+    revision: int,
+    body: ScriptRevise,
+    response: Response,
+    who: AnyoneDep,
+    db: Db,
+    reviser: Annotated[ScriptReviser | None, Depends(get_script_reviser)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Any:
+    """Sửa script `revision` theo yêu cầu tự do của người dùng, lưu thành revision `draft` mới
+    (`parent_revision` = `revision`), dựa trên script hiện tại + PKB của revision đó.
+    Chạy đồng bộ (LLM)."""
+    pid = str(product_id)
+    if isinstance(who, Owner):  # owner chỉ sửa script của product của mình (RLS)
+        await run_in_threadpool(_product, db, who, product_id)
+    prior = await run_in_threadpool(
+        _db_call,
+        db.select,
+        "script_revisions",
+        {"product_id": f"eq.{pid}", "idempotency_key": f"eq.{body.idempotency_key}"},
+    )
+    if prior:
+        response.status_code = 200
+        return {"revision": prior[0]["revision"]}
+    if reviser is None:
+        raise ApiError(503, "bộ sinh script (M2) chưa được cấu hình")
+
+    parent = _one(
+        await run_in_threadpool(
+            _db_call,
+            db.select,
+            "script_revisions",
+            {"product_id": f"eq.{pid}", "revision": f"eq.{revision}"},
+        ),
+        "script revision",
+    )
+    rows = await run_in_threadpool(
+        _db_call,
+        db.select,
+        "product_knowledge",
+        {"product_id": f"eq.{pid}", "version": f"eq.{parent['knowledge_version']}"},
+    )
+    pkb = _one(rows, "PKB version")
+    if pkb["status"] != "approved":
+        raise ApiError(422, f"PKB version {parent['knowledge_version']} chưa được duyệt")
+    # Dùng đúng input đã lưu cùng revision; revision cũ chưa lưu thì dùng mặc định của máy chủ.
+    saved = (parent.get("report") or {}).get("input")
+    if isinstance(saved, dict) and isinstance(saved.get("permitted_assets"), list):
+        permitted = saved["permitted_assets"]
+        context = saved.get("content_context")
+    else:
+        context = None
+        try:
+            permitted = load_default_permitted_assets(settings.permitted_assets_path, pid)
+        except DefaultAssetsError as e:
+            log.error("%s", e)
+            raise ApiError(503, "cấu hình permitted_assets mặc định của worker không hợp lệ") from e
+    m2_input = build_m2_input(pid, parent["knowledge_version"], pkb, permitted, context)
+    try:
+        script = await reviser(m2_input, parent["content"], body.instruction)
+    except ScriptGenerationError as e:
+        status = 422 if e.invalid else 502
+        suffix = " (có thể thử lại)" if e.retryable else ""
+        raise ApiError(status, f"sửa script thất bại: {e.message}{suffix}") from e
+
+    new_revision = await run_in_threadpool(
+        _db_call,
+        db.rpc,
+        "create_script_revision",
+        {
+            "p_product_id": pid,
+            "p_knowledge_version": parent["knowledge_version"],
+            "p_content": script.content,
+            "p_idempotency_key": body.idempotency_key,
+            "p_parent_revision": revision,
+            "p_report": {
+                **script.report,
+                "input": input_context(permitted, context),
+                "revise": {"instruction": body.instruction, "from_revision": revision},
+            },
+            "p_cost_breakdown": script.cost_breakdown,
+        },
+    )
+    return {"revision": new_revision}
 
 
 @router.get("/products/{product_id}/scripts/{revision}")

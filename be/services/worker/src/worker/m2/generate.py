@@ -51,6 +51,7 @@ from worker.m2.validate import SCRIPT_SCHEMA, content_errors, schema_errors, val
 
 STEP = "generate_script"
 REPAIR_STEP = "generate_script_repair"
+REVISE_STEP = "revise_script"
 HARD_RANGE_S = (25, 45)  # ước tính ngoài khoảng này (sau các lượt sửa) thì từ chối, không lưu
 TARGET_RANGE_S = (30, 40)  # mục tiêu MP4 của contract, chỉ dùng để cảnh báo estimate lệch
 _SYLLABLE_RE = re.compile(r"\w+")
@@ -329,7 +330,24 @@ async def generate_script(
             break
         final = cand
     stages["length_repair_rounds"] = rounds
+    return _finalize(
+        final, items, warnings, stages, settings,
+        source="repair" if final is not first else "initial", rounds=rounds, gate=repair,
+    )  # fmt: skip
 
+
+def _finalize(
+    final: _Attempt,
+    items: list[CostItem],
+    warnings: list[str],
+    stages: dict[str, Any],
+    settings: M2Settings,
+    *,
+    source: str,
+    rounds: int,
+    gate: bool,
+) -> ScriptResult:
+    """Tính `estimated_duration_s`, chặn ước tính ngoài 25–45 s (khi `gate`), kiểm schema cuối."""
     script = dict(final.prepared)
     syllables = narration_syllables(script)
     estimate = round(syllables / settings.syllables_per_s, 1)
@@ -339,7 +357,7 @@ async def generate_script(
         "âm tiết/s; không phải duration TTS hay MP4"
     )
     hard_low, hard_high = HARD_RANGE_S
-    if repair and not hard_low <= estimate <= hard_high:
+    if gate and not hard_low <= estimate <= hard_high:
         stages["length_gate"] = {"estimate_s": estimate, "syllables": syllables, "rounds": rounds}
         return _failed(
             M2ErrorCode.LENGTH_OUT_OF_RANGE,
@@ -359,7 +377,7 @@ async def generate_script(
             LLMErrorCode.INVALID_OUTPUT, "estimated_duration_s ngoài schema", items,
             errors=final_errors, warnings=warnings, raw=final.raw, stages=stages,
         )  # fmt: skip
-    final_stage: dict[str, Any] = {"from": "repair" if final is not first else "initial"}
+    final_stage: dict[str, Any] = {"from": source}
     if rounds:
         final_stage["length_repair_rounds"] = rounds
     stages["final"] = final_stage
@@ -369,6 +387,98 @@ async def generate_script(
         cost_breakdown=CostBreakdown(items=items).dump(),
         warnings=warnings,
         stages=stages,
+    )
+
+
+def revision_request(instruction: str) -> dict[str, Any]:
+    """Yêu cầu chỉnh sửa của người dùng → một mục feedback nguồn `qa` (do người cung cấp)."""
+    return {
+        "source": "qa",
+        "message": (
+            f"Yêu cầu chỉnh sửa của người dùng cho kịch bản hiện tại: {instruction.strip()}\n"
+            "Chỉ đổi phần yêu cầu cần đổi, giữ nguyên các phần còn lại (ID scene/segment, CTA, "
+            "claim đúng fact). Sau khi sửa lời đọc vẫn phải đủ mốc 115–150 âm tiết."
+        ),
+    }
+
+
+async def revise_script(
+    inp: dict[str, Any],
+    llm: LLM,
+    current: dict[str, Any],
+    instruction: str,
+    *,
+    settings: M2Settings | None = None,
+) -> ScriptResult:
+    """Sửa kịch bản `current` theo `instruction` (văn bản tự do của người dùng) dựa trên PKB.
+
+    Khác `generate_script`: không sinh lại từ đầu mà đưa bản hiện tại vào template sửa. Lượt đầu áp
+    yêu cầu; nếu kết quả không qua validator hoặc lệch mốc âm tiết thì sửa thêm tối đa
+    `max_length_repairs` lượt (kèm lại yêu cầu). Giữ bản hợp lệ gần mốc nhất, rồi vẫn chặn ước tính
+    ngoài 25–45 s như `generate_script`. Lỗi trả trong `ScriptResult`, không raise.
+    """
+    settings = settings or M2Settings.from_env()
+    input_errors = validate_input(inp) or allowlist_errors(inp)
+    if input_errors:
+        return _failed(M2ErrorCode.INPUT_INVALID, "input không hợp lệ", [], errors=input_errors)
+    stages = _stages_doc(inp)
+    stages["instruction"] = instruction
+    base = _evaluate({k: v for k, v in current.items() if k not in WORKER_FIELDS}, inp)
+    stages["base"] = base.stage()
+    request = revision_request(instruction)
+
+    items: list[CostItem] = []
+    warnings: list[str] = []
+    candidate = base
+    best: _Attempt | None = None
+    last: _Attempt | None = None
+    rounds = 0
+    for attempt in range(1 + settings.max_length_repairs):
+        feedback = [request, *_feedback(candidate, [])]
+        try:
+            res = await llm.generate_json(
+                step=REVISE_STEP,
+                system=build_repair_prompt(inp, candidate.prepared, feedback),
+                prompt=build_repair_user_prompt(),
+                response_schema=gemini_response_schema(),
+            )
+        except LLMError as e:
+            items += e.cost_items
+            stages["revise_error"] = {"code": str(e.code), "message": e.message}
+            if best is None:
+                return _failed(
+                    e.code, e.message, items, warnings=warnings, retryable=e.retryable,
+                    retry_after=e.retry_after, stages=stages,
+                )  # fmt: skip
+            warnings.append(f"revise_followup_failed:{e.code}")
+            break
+        items += res.cost_items
+        last = _evaluate(res.data, inp)
+        rounds = attempt
+        warnings += [f"revise:{w}" for w in last.warnings]
+        stages.setdefault("revisions", []).append(
+            {"raw": last.raw, "prepared": last.prepared, **last.stage()}
+        )
+        if last.valid and last.syllables is not None:
+            if best is None or _gap(last.syllables) < _gap(best.syllables or 0):
+                best = last
+            if not syllable_feedback(last.syllables):
+                break
+        elif last.valid:  # không xảy ra: bản qua schema luôn có số âm tiết
+            break
+        candidate = last
+    stages["revise_rounds"] = rounds
+    if best is None:
+        assert last is not None
+        return _failed(
+            LLMErrorCode.INVALID_OUTPUT,
+            f"bản sửa không qua validator ({len(last.errors)} lỗi)",
+            items, errors=last.errors, warnings=warnings, raw=last.raw, stages=stages,
+        )  # fmt: skip
+    if best.prepared == base.prepared:
+        warnings.append("revise_unchanged: kịch bản sau sửa không khác bản hiện tại")
+    return _finalize(
+        best, items, warnings, stages, settings, source="revise", rounds=rounds, gate=True
     )
 
 

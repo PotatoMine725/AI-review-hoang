@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderProfile, slug, summarizePkb, summarizeScript, parseAssets, videoOptions, isActiveJob, voiceLabel, voiceSampleUrl, projectStatus, projectTitle, hostOf, templateOfProfile } from '../src/features/pipeline/model.ts';
+import { renderProfile, slug, summarizePkb, summarizeScript, parseAssets, videoOptions, isActiveJob, voiceLabel, voiceSampleUrl, projectStatus, projectTitle, hostOf, templateOfProfile, reviseInfo, REVISE_SUGGESTIONS, MAX_INSTRUCTION } from '../src/features/pipeline/model.ts';
 
 test('summarizePkb reads PKB v0.3 fields and tolerates missing ones', () => {
   const summary = summarizePkb({ identity: { name: 'PDFCraft', tagline: 'Công cụ PDF', description: 'd' }, usp: [{ text: 'Chạy trên trình duyệt' }, { nope: 1 }], features: [{ name: 'Gộp PDF' }] });
@@ -20,6 +20,13 @@ test('summarizeScript flattens scene narration', () => {
   assert.equal(summary.durationS, 35);
   assert.deepEqual(summary.scenes, [{ id: 's01', role: 'hook', narration: 'a b' }]);
   assert.equal(summarizeScript(undefined).scenes.length, 0);
+});
+
+test('reviseInfo reads the instruction a revision was made from', () => {
+  assert.deepEqual(reviseInfo({ revise: { instruction: 'Bỏ tiếng Anh', from_revision: 2 } }), { instruction: 'Bỏ tiếng Anh', from: 2 });
+  assert.deepEqual(reviseInfo({ revise: { instruction: 'x' } }), { instruction: 'x', from: null });
+  for (const empty of [null, undefined, {}, { revise: {} }, { revise: { instruction: '' } }, 'x']) assert.equal(reviseInfo(empty), null);
+  assert.ok(REVISE_SUGGESTIONS.every(item => item.length <= MAX_INSTRUCTION));
 });
 
 test('parseAssets and videoOptions validate worker inputs', () => {
