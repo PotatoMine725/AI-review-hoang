@@ -179,11 +179,15 @@ class _Runner:
     def run_step(self, index: int, step: Any) -> None:
         match step:
             case Goto():
-                self.page.goto(step.url, wait_until="load", timeout=45_000)
-                try:
-                    self.page.wait_for_load_state("networkidle", timeout=15_000)
-                except PlaywrightTimeoutError:
-                    pass  # trang có kết nối nền liên tục (analytics, chat): đã `load` là đủ để quay
+                # Chỉ cần DOM để bắt đầu: trang nặng (vd. slack.com) có thể không bao giờ `load`
+                # trong 45 s. Rồi chờ `load`, `networkidle` nhưng không bắt buộc (analytics, chat
+                # mở kết nối nền liên tục).
+                self.page.goto(step.url, wait_until="domcontentloaded", timeout=45_000)
+                for state in ("load", "networkidle"):
+                    try:
+                        self.page.wait_for_load_state(state, timeout=12_000)  # type: ignore[arg-type]
+                    except PlaywrightTimeoutError:
+                        break
                 if index == 0:
                     self.result.dom_hash = dom.dom_hash(dom.snapshot(self.page))
                     self.pause(HOLD_AFTER_LOAD_S)
