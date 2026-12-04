@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 from tests.runner.fakes import (
     FakeCrawl,
@@ -8,6 +9,7 @@ from tests.runner.fakes import (
     crawl_ok,
     job,
 )
+from worker.capture import CaptureOutcome
 from worker.runner.runner import JobRunner
 from worker.runner.steps import StepError
 from worker.settings import Settings
@@ -151,3 +153,46 @@ def test_oldest_job_first() -> None:
     runner, _ = make(db, FakeCrawl(crawl_ok()))
     run(runner)
     assert db.by_id("j1")["status"] == "completed" and db.by_id("j2")["status"] == "queued"
+
+
+class FakeCapture:
+    def __init__(self, result: CaptureOutcome | Exception) -> None:
+        self.result = result
+        self.calls: list[tuple[str, str]] = []
+
+    async def __call__(self, url: str, product_id: str) -> CaptureOutcome:
+        self.calls.append((url, product_id))
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def make_capture(db: JobsDb, capture: FakeCapture) -> JobRunner:
+    settings = Settings(page_store_dir="/tmp/pages")
+    return JobRunner(db, settings, FakeCrawl(crawl_ok()), capture=capture)
+
+
+def test_crawl_job_captures_product_assets_into_manifest() -> None:
+    db = JobsDb(job())
+    capture = FakeCapture(CaptureOutcome(Path("/x"), ["tour-a", "shot-a"], 31.7))
+    assert run(make_capture(db, capture)) is True
+    j = db.by_id("j1")
+    assert j["status"] == "completed"
+    assert capture.calls == [("https://example.com", j["product_id"])]
+    cap = j["result_manifest"]["capture"]
+    assert cap["status"] == "completed" and cap["asset_ids"] == ["tour-a", "shot-a"]
+
+
+def test_capture_failure_does_not_fail_crawl_job() -> None:
+    db = JobsDb(job())
+    assert run(make_capture(db, FakeCapture(RuntimeError("không có ffmpeg")))) is True
+    j = db.by_id("j1")
+    assert j["status"] == "completed"
+    assert j["result_manifest"]["capture"]["status"] == "failed"
+    assert "không có ffmpeg" in j["result_manifest"]["capture"]["error"]
+
+
+def test_capture_skipped_when_not_configured() -> None:
+    db = JobsDb(job())
+    run(make(db, FakeCrawl(crawl_ok()))[0])
+    assert db.by_id("j1")["result_manifest"]["capture"] == {"status": "skipped"}

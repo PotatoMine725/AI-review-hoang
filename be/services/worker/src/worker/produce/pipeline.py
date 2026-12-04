@@ -18,7 +18,7 @@ from typing import Any
 
 from worker.m2.validate import validate_input, validate_script
 from worker.produce import check
-from worker.produce.assets import load_assets
+from worker.produce.assets import load_assets, scope_to_product
 from worker.produce.config import Limits, ProduceConfig, load_limits
 from worker.produce.errors import ProduceError, SceneError
 from worker.produce.mapping import Mapper, SceneSpec
@@ -307,6 +307,8 @@ def produce(
         if errors:
             raise ProduceError("kịch bản M2 không qua validator: " + "; ".join(errors[:5]))
         assets, base = load_assets(assets_path)
+        assets, scope_warnings = scope_to_product(assets, str(inp["product_id"]))
+        report["warnings"].extend(scope_warnings)
         limits = limits or load_limits(cfg)
         report["target_s"] = {
             "min": limits.min_total_s,

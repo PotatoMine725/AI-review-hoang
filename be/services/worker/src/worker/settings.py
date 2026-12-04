@@ -83,6 +83,10 @@ class Settings(BaseModel):
     runner_retry_backoff_s: float = 30.0
     # Job `video`: thư mục ghi MP4 và báo cáo dựng (mỗi job một thư mục con), trên máy render.
     video_store_dir: str = "./data/videos"
+    # Tư liệu tự quay theo sản phẩm (`worker.capture`): mỗi sản phẩm một thư mục con có
+    # `assets.json` và `permitted_assets.json`. WORKER_CAPTURE=0 thì không tự quay.
+    product_assets_dir: str = "./data/product-assets"
+    capture_enabled: bool = True
     # Mặc định khi request không gửi (BE#132): đường dẫn `assets.json` trên máy render (job
     # video) và file JSON danh sách `permitted_assets` (sinh script). Trống = không có mặc định.
     assets_path: str = ""
@@ -111,6 +115,10 @@ class Settings(BaseModel):
             runner_max_attempts=int(env.get("RUNNER_MAX_ATTEMPTS", "3") or 3),
             runner_retry_backoff_s=float(env.get("RUNNER_RETRY_BACKOFF_S", "30") or 30),
             video_store_dir=env.get("WORKER_VIDEO_DIR", "").strip() or "./data/videos",
+            product_assets_dir=env.get("WORKER_PRODUCT_ASSETS_DIR", "").strip()
+            or "./data/product-assets",
+            capture_enabled=env.get("WORKER_CAPTURE", "1").strip().lower()
+            not in ("0", "false", "no", "off"),
             assets_path=env.get("WORKER_ASSETS_PATH", "").strip(),
             permitted_assets_path=env.get("WORKER_PERMITTED_ASSETS", "").strip(),
             cors_origins=_origins(env.get("WORKER_CORS_ORIGINS", "")),

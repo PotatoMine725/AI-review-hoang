@@ -191,6 +191,51 @@ def test_default_permitted_assets_when_omitted(
     assert saved["permitted_assets"] == expected
 
 
+def _use_product_assets(client: TestClient, root: Any) -> None:
+    from worker.api.deps import get_settings
+
+    base = app.dependency_overrides[get_settings]()
+    app.dependency_overrides[get_settings] = lambda: base.model_copy(
+        update={"product_assets_dir": str(root)}
+    )
+
+
+def test_own_captured_assets_replace_global_default(
+    client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Any
+) -> None:
+    """Sản phẩm đã có bộ tự quay thì chỉ dùng bộ đó, không trộn file chung (tránh lẫn sản phẩm)."""
+    glob = tmp_path / "pa.json"
+    glob.write_text('[{"asset_id": "pdfcraft-clip", "kind": "screen_recording"}]', encoding="utf-8")
+    _use_default_assets(client, str(glob))
+    own = tmp_path / "pa-root" / PRODUCT_ID
+    own.mkdir(parents=True)
+    (own / "permitted_assets.json").write_text(
+        '[{"asset_id": "tour-x", "kind": "screen_recording"}]', encoding="utf-8"
+    )
+    _use_product_assets(client, tmp_path / "pa-root")
+    db.tables["product_knowledge"] = [PKB]
+    db.rpc_results["create_script_revision"] = 1
+    assert client.post(URL, json=BODY, headers=SERVICE).status_code == 201
+    assert gen.inputs[0]["permitted_assets"] == [
+        {"asset_id": "tour-x", "kind": "screen_recording", "product_id": PRODUCT_ID}
+    ]
+
+
+def test_global_default_used_when_product_has_no_captured_assets(
+    client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Any
+) -> None:
+    glob = tmp_path / "pa.json"
+    glob.write_text('[{"asset_id": "a1", "kind": "screenshot"}]', encoding="utf-8")
+    _use_default_assets(client, str(glob))
+    _use_product_assets(client, tmp_path / "empty-root")
+    db.tables["product_knowledge"] = [PKB]
+    db.rpc_results["create_script_revision"] = 1
+    assert client.post(URL, json=BODY, headers=SERVICE).status_code == 201
+    assert gen.inputs[0]["permitted_assets"] == [
+        {"asset_id": "a1", "kind": "screenshot", "product_id": PRODUCT_ID}
+    ]
+
+
 def test_explicit_permitted_assets_override_default(
     client: TestClient, db: FakeDb, gen: FakeGenerator, tmp_path: Any
 ) -> None:
