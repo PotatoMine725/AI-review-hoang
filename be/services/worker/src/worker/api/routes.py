@@ -56,6 +56,7 @@ from worker.api.schemas import (
     VersionCreated,
     VideoRequest,
 )
+from worker.capture import load_product_permitted_assets
 from worker.m1.url import InvalidUrlError, normalize_product_url
 from worker.produce.catalog import CatalogError, catalog, check_choice
 from worker.produce.config import ProduceConfig
@@ -94,6 +95,15 @@ def _one(rows: list[Row], what: str) -> Row:
 
 def _product(db: Database, who: Owner | Service, product_id: UUID) -> Row:
     return _one(_read(db, who, "products", {"id": f"eq.{product_id}"}), "product")
+
+
+def _default_permitted_assets(settings: Settings, product_id: str) -> list[dict[str, Any]]:
+    """Tư liệu mặc định của sản phẩm: bộ đã tự quay riêng cho nó, không có thì file chung của máy
+    chủ (`WORKER_PERMITTED_ASSETS`). Có bộ riêng thì KHÔNG trộn file chung (tránh lẫn sản phẩm)."""
+    own = load_product_permitted_assets(settings.product_assets_dir, product_id)
+    if own is not None:
+        return [{**item, "product_id": item.get("product_id") or product_id} for item in own]
+    return load_default_permitted_assets(settings.permitted_assets_path, product_id)
 
 
 @router.post("/products", response_model=ProductOut, status_code=201)
@@ -324,7 +334,7 @@ async def generate_script(
         permitted = body.permitted_assets
     else:
         try:
-            permitted = load_default_permitted_assets(settings.permitted_assets_path, pid)
+            permitted = _default_permitted_assets(settings, pid)
         except DefaultAssetsError as e:
             log.error("%s", e)  # chi tiết (đường dẫn máy chủ) chỉ ghi log, không trả cho client
             raise ApiError(503, "cấu hình permitted_assets mặc định của worker không hợp lệ") from e
@@ -417,7 +427,7 @@ async def revise_script(
     else:
         context = None
         try:
-            permitted = load_default_permitted_assets(settings.permitted_assets_path, pid)
+            permitted = _default_permitted_assets(settings, pid)
         except DefaultAssetsError as e:
             log.error("%s", e)
             raise ApiError(503, "cấu hình permitted_assets mặc định của worker không hợp lệ") from e

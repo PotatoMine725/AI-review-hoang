@@ -39,3 +39,6 @@ CLAUDE.local.md
 .local/
 .claude/settings.local.json
 supabase/snippets/
+
+# Dữ liệu chạy của worker (trang crawl, video, tư liệu tự quay theo sản phẩm)
+services/worker/data/

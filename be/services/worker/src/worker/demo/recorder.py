@@ -15,6 +15,7 @@ from typing import Any
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Locator, Page, Playwright, ViewportSize, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from worker.demo import dom
 from worker.demo.schema import (
@@ -179,7 +180,10 @@ class _Runner:
         match step:
             case Goto():
                 self.page.goto(step.url, wait_until="load", timeout=45_000)
-                self.page.wait_for_load_state("networkidle", timeout=15_000)
+                try:
+                    self.page.wait_for_load_state("networkidle", timeout=15_000)
+                except PlaywrightTimeoutError:
+                    pass  # trang có kết nối nền liên tục (analytics, chat): đã `load` là đủ để quay
                 if index == 0:
                     self.result.dom_hash = dom.dom_hash(dom.snapshot(self.page))
                     self.pause(HOLD_AFTER_LOAD_S)

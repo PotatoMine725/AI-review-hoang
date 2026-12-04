@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from worker.capture import CaptureOutcome, capture_site
 from worker.m1.config import CrawlOptions, CrawlSettings
 from worker.m1.crawl.fetcher import Crawl4AIFetcher
 from worker.m1.crawl.service import crawl_product
@@ -54,6 +56,29 @@ class ExtractStep(Protocol):
     async def __call__(self, crawl: CrawlResult, out_dir: Path) -> ExtractOutcome:
         """Dựng PKB v0.3 từ kết quả crawl. Lỗi thì raise `StepError`."""
         ...
+
+
+class CaptureStep(Protocol):
+    async def __call__(self, url: str, product_id: str) -> CaptureOutcome:
+        """Tự quay ảnh/clip của `url` vào thư mục tư liệu của sản phẩm. Lỗi thì raise."""
+        ...
+
+
+class PlaywrightCaptureStep:
+    """Adapter mặc định: `worker.capture.capture_site` (Playwright, không LLM). Cần ffmpeg."""
+
+    def __init__(self, root: str) -> None:
+        self._root = root
+
+    async def __call__(self, url: str, product_id: str) -> CaptureOutcome:
+        return await asyncio.to_thread(
+            capture_site,
+            url,
+            product_id,
+            self._root,
+            chromium_path=os.environ.get("DEMO_CHROMIUM_PATH") or None,
+            headless=os.environ.get("DEMO_HEADLESS", "1") != "0",
+        )
 
 
 class Crawl4AICrawlStep:

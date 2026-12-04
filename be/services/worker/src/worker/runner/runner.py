@@ -29,8 +29,10 @@ from typing import Any
 from worker.api.db import Database, Row
 from worker.api.errors import DatabaseError
 from worker.api.m2_input import build_m2_input
+from worker.capture import product_assets_path
 from worker.m1.models import CrawlResult
 from worker.runner.steps import (
+    CaptureStep,
     CrawlStep,
     ExtractOutcome,
     ExtractStep,
@@ -93,6 +95,7 @@ class JobRunner:
         extract: ExtractStep | None = None,
         *,
         video: VideoStep | None = None,
+        capture: CaptureStep | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._db = db
@@ -100,6 +103,7 @@ class JobRunner:
         self._crawl = crawl
         self._extract = extract
         self._video = video
+        self._capture = capture
         self._types = [t for t, step in (("crawl", crawl), ("video", video)) if step is not None]
         self._clock = clock
         self._not_before: dict[str, float] = {}  # job_id -> mốc được nhận lại (retry)
@@ -185,10 +189,12 @@ class JobRunner:
             # Ghi ngay để lượt sau (nếu runner chết) không tạo PKB thứ hai.
             self._db.update("generation_jobs", {"id": f"eq.{job_id}"}, {"pkb_version": pkb_version})
 
+        manifest = build_manifest(crawl, out_dir, extract)
+        manifest["capture"] = await self._capture_assets(url, product_id)
         patch: dict[str, Any] = {
             "status": "completed",
             "error": None,
-            "result_manifest": build_manifest(crawl, out_dir, extract),
+            "result_manifest": manifest,
         }
         if extract is not None:
             patch["cost_breakdown"] = extract.cost_breakdown
@@ -198,12 +204,51 @@ class JobRunner:
             "job %s: completed (pages=%s, pkb_version=%s)", job_id, crawl.pages_used, pkb_version
         )
 
+    async def _capture_assets(self, url: str, product_id: str) -> dict[str, Any]:
+        """Tự quay ảnh/clip của sản phẩm. Lỗi quay không làm hỏng job crawl (PKB vẫn dùng được):
+        video sẽ không có tư liệu riêng, và lý do nằm trong `result_manifest.capture`."""
+        if self._capture is None:
+            return {"status": "skipped"}
+        try:
+            return {"status": "completed", **(await self._capture(url, product_id)).manifest()}
+        except Exception as e:  # noqa: BLE001 - quay là phần phụ, mọi lỗi chỉ ghi lại
+            log.warning("capture %s: không quay được: %s", product_id, e)
+            return {"status": "failed", "error": _clip(f"{type(e).__name__}: {e}")[:500]}
+
     # --- job video ----------------------------------------------------------------------------
     def _one(self, table: str, filters: dict[str, str], what: str) -> Row:
         rows = self._db.select(table, filters)
         if not rows:
             raise StepError(f"không tìm thấy {what}")
         return rows[0]
+
+    def _resolve_assets(self, product_id: str, options: dict[str, Any]) -> tuple[Path, str]:
+        """Chọn `assets.json` cho job video, theo thứ tự:
+
+        1. Tư liệu tự quay của chính sản phẩm (`WORKER_PRODUCT_ASSETS_DIR/<product_id>`): luôn
+           thắng, để `options.assets_path` cũ (vd. lưu ở trình duyệt) không kéo tư liệu của sản
+           phẩm khác vào video này;
+        2. `options.assets_path` của job;
+        3. mặc định của máy render (`WORKER_ASSETS_PATH`).
+        Khâu dựng còn lọc theo `product_id` của file (xem `produce.assets.scope_to_product`).
+        """
+        own = product_assets_path(self._settings.product_assets_dir, product_id)
+        if own is not None:
+            return own, "product"
+        assets = options.get("assets_path")
+        source = "job_options"
+        if assets is None:  # giá trị nêu mà sai (rỗng, không phải chuỗi) thì báo lỗi
+            assets, source = self._settings.assets_path, "machine_default"
+        if not isinstance(assets, str) or not assets:
+            raise StepError(
+                "sản phẩm chưa có tư liệu tự quay và thiếu assets_path (đường dẫn assets.json): "
+                "phân tích lại sản phẩm, hoặc đặt options.assets_path / WORKER_ASSETS_PATH"
+            )
+        # Tuyệt đối vì render chạy ở thư mục khác (cwd của spike); `~` mở rộng theo máy render.
+        path = Path(assets).expanduser().absolute()
+        if not path.is_file():
+            raise StepError(f"assets.json không có trên máy render: {path}")
+        return path, source
 
     async def _run_video_job(self, job: Row) -> None:
         if self._video is None:
@@ -214,21 +259,7 @@ class JobRunner:
             raise StepError("job video thiếu script_revision hoặc pkb_version")
         options = (job.get("input_snapshot") or {}).get("options") or {}
 
-        # Job không nêu thì dùng mặc định của máy render (`WORKER_ASSETS_PATH`).
-        assets = options.get("assets_path")
-        if (
-            assets is None
-        ):  # chỉ khi không nêu; giá trị nêu mà sai (rỗng, không phải chuỗi) thì báo lỗi
-            assets = self._settings.assets_path
-        if not isinstance(assets, str) or not assets:
-            raise StepError(
-                "thiếu assets_path (đường dẫn assets.json): đặt options.assets_path hoặc "
-                "WORKER_ASSETS_PATH"
-            )
-        # Tuyệt đối vì render chạy ở thư mục khác (cwd của spike); `~` mở rộng theo máy render.
-        assets_path = Path(assets).expanduser().absolute()
-        if not assets_path.is_file():
-            raise StepError(f"assets.json không có trên máy render: {assets_path}")
+        assets_path, assets_source = self._resolve_assets(product_id, options)
         mode = options.get("mode", "preview")
         if mode not in VIDEO_MODES:
             raise StepError(f"options.mode phải là một trong {VIDEO_MODES}, nhận {mode!r}")
@@ -298,7 +329,14 @@ class JobRunner:
         self._db.update(
             "generation_jobs",
             {"id": f"eq.{job_id}"},
-            {"status": "completed", "error": None, "result_manifest": outcome.manifest},
+            {
+                "status": "completed",
+                "error": None,
+                "result_manifest": {
+                    **outcome.manifest,
+                    "assets": {"source": assets_source, "path": str(assets_path)},
+                },
+            },
         )
         self._not_before.pop(job_id, None)
         log.info("job %s: video %s (%s)", job_id, outcome.manifest.get("status"), out_dir)

@@ -34,10 +34,10 @@ export function SettingsPage() {
       <Section title="Nâng cao" hint="Chỉ cần khi worker báo thiếu tài nguyên. Để trống thì worker dùng cấu hình mặc định của máy dựng.">
         <label className="grid gap-1.5 text-sm font-medium"><span className="flex items-center gap-2"><Monitor className="size-4 text-muted-foreground" />assets_path</span>
           <input type="text" value={tech.assetsPath} onChange={event => setTech({ ...tech, assetsPath: event.target.value })} placeholder="D:/Code/.../assets.json" className={cn(field, "h-9")} />
-          <span className="text-xs font-normal text-muted-foreground">Trống = WORKER_ASSETS_PATH của worker.</span></label>
+          <span className="text-xs font-normal text-muted-foreground">Áp dụng cho MỌI sản phẩm chưa có tư liệu tự quay. Sản phẩm đã được worker tự quay (khi phân tích) luôn dùng tư liệu của chính nó. Trống = WORKER_ASSETS_PATH của worker.</span></label>
         <label className="grid gap-1.5 text-sm font-medium">permitted_assets (JSON)
           <textarea value={tech.assets} onChange={event => setTech({ ...tech, assets: event.target.value })} rows={5} placeholder='[{"asset_id":"...","kind":"screen_recording","source_id":null,"allowed_use":["internal_demo"],"rights_basis":"..."}]' className={cn(field, "py-2 font-mono text-xs")} />
-          <span className="text-xs font-normal text-muted-foreground">Trống = WORKER_PERMITTED_ASSETS của worker. product_id được điền tự động.</span></label>
+          <span className="text-xs font-normal text-muted-foreground">Áp dụng cho MỌI sản phẩm và thay tư liệu worker tự quay: nên để trống. Trống = tư liệu tự quay của sản phẩm, rồi tới WORKER_PERMITTED_ASSETS. product_id được điền tự động.</span></label>
       </Section>
     </div>
   </>;

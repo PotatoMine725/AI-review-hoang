@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from tests.runner.fakes import (
+    PRODUCT,
     FakeCrawl,
     FakeVideo,
     JobsDb,
@@ -20,6 +21,7 @@ from worker.settings import Settings
 def make(
     tmp_path: Path, db: JobsDb, video: FakeVideo, crawl: FakeCrawl | None = None, **s: object
 ) -> JobRunner:
+    s.setdefault("product_assets_dir", str(tmp_path / "product-assets"))
     settings = Settings(video_store_dir=str(tmp_path / "videos"), **s)  # type: ignore[arg-type]
     return JobRunner(db, settings, crawl, video=video)
 
@@ -43,7 +45,11 @@ def test_video_job_builds_input_from_approved_pkb_and_completes(tmp_path: Path) 
     assert run(make(tmp_path, db, video)) is True
     j = db.by_id("v1")
     assert j["status"] == "completed" and j["error"] is None
-    assert j["result_manifest"] == {"status": "completed", "outputs": []}
+    assert j["result_manifest"] == {
+        "status": "completed",
+        "outputs": [],
+        "assets": {"source": "job_options", "path": str(assets)},
+    }
     (req,) = video.requests
     assert req.script == {"scenes": [{"scene_id": "s01"}]}
     assert req.assets_path == assets and req.mode == "final" and req.ratios == ("9:16",)
@@ -66,6 +72,35 @@ def test_relative_video_dir_and_assets_become_absolute(
     (req,) = video.requests
     assert req.out_dir.is_absolute() and req.out_dir.name == "v1"
     assert req.assets_path.is_absolute() and req.assets_path.name == assets.name
+
+
+def own_assets(tmp_path: Path) -> Path:
+    own = tmp_path / "product-assets" / PRODUCT / "assets.json"
+    own.parent.mkdir(parents=True)
+    own.write_text("{}", encoding="utf-8")
+    return own
+
+
+def test_product_own_assets_win_over_job_options(tmp_path: Path) -> None:
+    """assets_path cũ (vd. của sản phẩm khác) không được thắng tư liệu tự quay."""
+    db, _ = setup(tmp_path)
+    own = own_assets(tmp_path)
+    video = FakeVideo()
+    assert run(make(tmp_path, db, video)) is True
+    (req,) = video.requests
+    assert req.assets_path == own
+    manifest = db.by_id("v1")["result_manifest"]
+    assert manifest["assets"] == {"source": "product", "path": str(own)}
+
+
+def test_machine_default_assets_used_when_job_has_none(tmp_path: Path) -> None:
+    default = tmp_path / "default.json"
+    default.write_text("{}", encoding="utf-8")
+    db = JobsDb(video_job(input_snapshot={"options": {}}))
+    db.tables = {"script_revisions": [approved_script()], "product_knowledge": [approved_pkb()]}
+    video = FakeVideo()
+    assert run(make(tmp_path, db, video, assets_path=str(default))) is True
+    assert db.by_id("v1")["result_manifest"]["assets"]["source"] == "machine_default"
 
 
 def test_defaults_are_preview_and_both_ratios(tmp_path: Path) -> None:

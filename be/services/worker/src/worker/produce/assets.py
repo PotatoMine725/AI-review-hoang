@@ -18,6 +18,11 @@ File `assets.json`:
 
 `scene_assets` gán asset cho cảnh mà kịch bản M2 không nêu `asset_id` (vd. ảnh của cảnh hook
 dạng text_card). Đường dẫn tương đối tính từ thư mục chứa `assets.json`.
+
+`product_id` (tuỳ chọn) khoá file vào một sản phẩm: khâu dựng chỉ dùng file có `product_id` trùng
+sản phẩm của job (xem `scope_to_product`). File không có `product_id` vẫn cho M2 trỏ tới asset theo
+id (đã qua allowlist của sản phẩm) nhưng KHÔNG áp `scene_assets`, vì gán ảnh theo cảnh không biết
+ảnh đó của sản phẩm nào và sẽ lẫn sang sản phẩm khác.
 Crop, đoạn clip và vùng zoom là quyết định biên tập, M2 không sinh ra chúng.
 """
 
@@ -88,6 +93,7 @@ class Asset(_Model):
 
 class AssetsFile(_Model):
     note: str = ""
+    product_id: str | None = None  # file này thuộc sản phẩm nào; None = file chung (cũ)
     assets: dict[str, Asset]
     scene_assets: dict[str, str] = Field(default_factory=dict)
 
@@ -105,6 +111,28 @@ class AssetsFile(_Model):
             return None
         asset = self.assets.get(key)
         return (key, asset) if asset else None
+
+
+def scope_to_product(assets: AssetsFile, product_id: str) -> tuple[AssetsFile, list[str]]:
+    """Không để tài nguyên của sản phẩm này lọt sang sản phẩm khác. Trả (file dùng được, cảnh báo).
+
+    - File thuộc sản phẩm khác: bỏ hết (cảnh cần asset sẽ báo thiếu, cảnh hook không có ảnh).
+    - File chung (không `product_id`): giữ `assets` nhưng bỏ `scene_assets` (xem docstring module).
+    """
+    if assets.product_id is not None:
+        if assets.product_id == product_id:
+            return assets, []
+        return AssetsFile(note=assets.note, assets={}), [
+            f"assets_foreign_product_ignored: assets.json thuộc sản phẩm {assets.product_id}, "
+            f"không phải {product_id}; không dùng ảnh/clip nào trong đó"
+        ]
+    if assets.scene_assets:
+        scenes = ", ".join(sorted(assets.scene_assets))
+        return assets.model_copy(update={"scene_assets": {}}), [
+            f"assets_unscoped_scene_assets_ignored: assets.json không khai product_id nên không "
+            f"gán ảnh theo cảnh ({scenes}); thêm product_id vào file nếu ảnh đó của sản phẩm này"
+        ]
+    return assets, []
 
 
 def load_assets(path: Path) -> tuple[AssetsFile, Path]:

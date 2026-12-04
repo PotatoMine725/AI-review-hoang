@@ -18,7 +18,12 @@ from pathlib import Path
 from worker.api.db import PostgrestDatabase
 from worker.m1.extract.__main__ import load_env
 from worker.runner.runner import JobRunner
-from worker.runner.steps import Crawl4AICrawlStep, GeminiExtractStep, ProduceVideoStep
+from worker.runner.steps import (
+    Crawl4AICrawlStep,
+    GeminiExtractStep,
+    PlaywrightCaptureStep,
+    ProduceVideoStep,
+)
 from worker.settings import MissingConfigError, Settings
 
 
@@ -58,6 +63,11 @@ def main() -> int:
         Crawl4AICrawlStep() if "crawl" in types else None,
         GeminiExtractStep() if "crawl" in types else None,
         video=ProduceVideoStep() if "video" in types else None,
+        capture=(
+            PlaywrightCaptureStep(settings.product_assets_dir)
+            if "crawl" in types and settings.capture_enabled
+            else None
+        ),
     )
     try:
         asyncio.run(_loop(runner, settings.runner_poll_interval_s, args.once))
